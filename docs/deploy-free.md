@@ -32,7 +32,7 @@ The app creates the `vector` extension, tables and row-level security on first s
    - `DATABASE_URL`: the Supabase **session pooler** string.
    - `ANTHROPIC_API_KEY`
    - `TAVILY_API_KEY`
-   - Optional, only if you use them: `OPENAI_API_KEY`, `VOYAGE_API_KEY`, `BRAVE_SEARCH_API_KEY`, `AI_PRICE_OVERRIDES`, `FETCH_USER_AGENT`.
+   - Optional, only if you use them: `OPENAI_API_KEY`, `VOYAGE_API_KEY`, `BRAVE_SEARCH_API_KEY`, `AI_PRICE_OVERRIDES`, `FETCH_USER_AGENT`, and for Telegram highlights `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`, `APP_BASE_URL`.
 3. Create a token that lets the web app start the workflow: your profile **Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token**.
    - Repository access: **Only select repositories** → this repository.
    - Permissions: **Actions: Read and write** (Metadata: Read is added automatically). Nothing else.

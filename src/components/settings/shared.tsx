@@ -244,9 +244,11 @@ export interface AdminSettingsView {
     opportunity_weights: Record<string, number>;
     ranking_weights: Record<string, number>;
     feed_mix: Record<string, number>;
+    telegram: { enabled: boolean; maxHighlights: number; sendWhenEmpty: boolean };
   };
   updated: Record<string, { at: string; by: string | null }>;
-  env: { ai: EnvVar[]; search: EnvVar[]; runtime: EnvVar[] };
+  env: { ai: EnvVar[]; search: EnvVar[]; runtime: EnvVar[]; telegram: EnvVar[] };
+  telegramStatus: { configured: boolean; missing: string[] };
   aiStatus: { provider: string; configured: boolean; missing: string[]; embedder: string; semanticEmbeddings: boolean };
   searchStatus: { provider: string; configured: boolean; missing: string[] };
   nextRunAt: string | null;

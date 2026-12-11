@@ -36,6 +36,8 @@ const SENTINELS = {
   BRAVE_SEARCH_API_KEY: "SENTINEL-brave-0005",
   CRON_SECRET: "SENTINEL-cron-secret-0006",
   DATABASE_URL_SECRET_PART: "SENTINEL-db-password-0007",
+  TELEGRAM_BOT_TOKEN: "123456:SENTINEL-telegram-0008",
+  TELEGRAM_CHAT_ID: "SENTINEL-chat-0009",
 };
 
 describe("admin-only routes are enforced server-side", () => {

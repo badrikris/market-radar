@@ -6,6 +6,7 @@ import type { SettingKey } from "@/lib/config/defaults";
 import { resolveAi } from "@/lib/ai/gateway";
 import { resolveSearch } from "@/lib/search/providers";
 import { nextSlot } from "@/lib/pipeline/scheduler";
+import { telegramStatus } from "@/lib/notify/telegram";
 import {
   envPresence, roleChangeProblem, validateAdminSetting, type PreferencesPatch,
   type OrganisationInput, type OrganisationPatch, type SourceInput, type SourcePatch,
@@ -255,7 +256,8 @@ export async function adminSettingsView(db: Db, env: NodeJS.ProcessEnv = process
   return {
     settings,
     updated: Object.fromEntries(meta.map((m) => [m.key, { at: m.updated_at, by: m.updated_by_name }])),
-    env: { ai: envPresence("ai", env), search: envPresence("search", env), runtime: envPresence("runtime", env) },
+    env: { ai: envPresence("ai", env), search: envPresence("search", env), runtime: envPresence("runtime", env), telegram: envPresence("telegram", env) },
+    telegramStatus: telegramStatus(env),
     aiStatus: { provider: ai.provider, configured: ai.configured, missing: ai.missing, embedder: ai.embedder, semanticEmbeddings: ai.semanticEmbeddings },
     searchStatus: { provider: settings.search.provider, configured: !!search.search, missing: search.missing },
     nextRunAt: nextSlot(new Date(), settings.schedule)?.scheduledFor.toISOString() ?? null,

@@ -71,9 +71,12 @@ jobs:
           BRAVE_SEARCH_API_KEY: ${{ secrets.BRAVE_SEARCH_API_KEY }}
           AI_PRICE_OVERRIDES: ${{ secrets.AI_PRICE_OVERRIDES }}
           FETCH_USER_AGENT: ${{ secrets.FETCH_USER_AGENT }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          APP_BASE_URL: ${{ secrets.APP_BASE_URL }}
         run: |
           # Secrets that are not set arrive as empty strings; unset them so the app's defaults apply.
-          for v in OPENAI_API_KEY OPENAI_BASE_URL ANTHROPIC_API_KEY VOYAGE_API_KEY TAVILY_API_KEY BRAVE_SEARCH_API_KEY AI_PRICE_OVERRIDES FETCH_USER_AGENT; do
+          for v in OPENAI_API_KEY OPENAI_BASE_URL ANTHROPIC_API_KEY VOYAGE_API_KEY TAVILY_API_KEY BRAVE_SEARCH_API_KEY AI_PRICE_OVERRIDES FETCH_USER_AGENT TELEGRAM_BOT_TOKEN TELEGRAM_CHAT_ID APP_BASE_URL; do
             [ -z "${!v}" ] && unset "$v"
           done
           npm run --silent scheduler:tick
