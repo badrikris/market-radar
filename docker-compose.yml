@@ -1,0 +1,54 @@
+# Local production-like stack: Postgres with pgvector, the web server and the scheduler worker.
+# Usage:
+#   cp .env.example .env        # add API keys; DATABASE_URL below overrides the file
+#   docker compose up --build -d
+#   docker compose run --rm web npm run db:seed
+# Open http://localhost:3000 and register the first (administrator) account.
+
+x-app: &app
+  build: .
+  image: market-radar:latest
+  env_file:
+    - path: .env
+      required: false
+  environment:
+    DATABASE_URL: postgres://marketradar:marketradar@db:5432/marketradar
+    SCHEDULER_MODE: worker
+  depends_on:
+    db:
+      condition: service_healthy
+  restart: unless-stopped
+
+services:
+  db:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_USER: marketradar
+      POSTGRES_PASSWORD: marketradar
+      POSTGRES_DB: marketradar
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U marketradar -d marketradar"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+
+  web:
+    <<: *app
+    command: ["sh", "-c", "npm run db:migrate && npm start"]
+    ports:
+      - "3000:3000"
+
+  worker:
+    <<: *app
+    command: ["npm", "run", "worker"]
+    depends_on:
+      db:
+        condition: service_healthy
+      web:
+        condition: service_started
+
+volumes:
+  db-data:
