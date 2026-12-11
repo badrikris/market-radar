@@ -57,6 +57,8 @@ The embedded PGlite database supports one process at a time. Stop `npm run dev` 
 
 ## Production setup
 
+For a free setup on Vercel, Supabase and GitHub Actions, follow [docs/deploy-free.md](docs/deploy-free.md).
+
 1. Create a Postgres 15+ database with pgvector. On Supabase: **Database → Extensions → enable `vector`** (the first migration also runs `create extension if not exists vector`).
 2. Set `DATABASE_URL` to the server-side connection string. On serverless hosts use the Supabase pooler and a small `DATABASE_POOL_MAX` (2–5).
 3. Set the other environment variables from [.env.example](.env.example). Keep secrets in the host's environment settings only.
@@ -191,7 +193,7 @@ Tests use an in-memory PGlite database, fake fetch responses with RSS fixtures, 
 - **Local lexical embeddings are not semantic.** Configure OpenAI or Voyage embeddings for semantic similarity and search.
 - **Costs are estimates.** They use list prices per million tokens and the token counts the provider reports. Check the provider's billing for actual cost.
 - **No email delivery.** Notification preferences are stored, but no email sender is configured.
-- **Run now on serverless hosting** is limited by the platform's function duration. A first 30-day scan can take a while; on Vercel use a plan whose limit covers `runTimeoutMinutes`, or run `npm run pipeline:run` from a machine instead.
+- **Run now on serverless hosting** is limited by the platform's function duration (Vercel Hobby: 300 seconds). Set `PIPELINE_RUNNER=github` so Run now starts the run on GitHub Actions instead (see [docs/deploy-free.md](docs/deploy-free.md)), or run `npm run pipeline:run` from a machine.
 - **robots.txt is honoured for every fetch** (feeds, article pages and metadata). Rules for the `MarketRadarBot` token win over `*`; a missing robots.txt allows fetching and a server error blocks the site for six hours. Page-level `noindex`/`noarchive` directives are also honoured (body text is not stored). `RESPECT_ROBOTS_TXT=false` exists only for testing against your own sites.
 - **Embedded PGlite is single-process.** Use Postgres when the web server and worker run at the same time.
 

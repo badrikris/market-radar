@@ -1,0 +1,62 @@
+# Runs the Market Radar intelligence pipeline on GitHub Actions.
+# Started by the "Run now" button when the web app has PIPELINE_RUNNER=github, or by hand from the Actions tab.
+# Uses the same database as the web app, so results appear on the site when the run finishes.
+# Repository secrets (Settings > Secrets and variables > Actions): DATABASE_URL (Supabase session pooler string),
+# ANTHROPIC_API_KEY, TAVILY_API_KEY, and any optional keys you use.
+name: Pipeline run
+
+on:
+  workflow_dispatch:
+    inputs:
+      kind:
+        description: "Run kind"
+        type: choice
+        options: [manual, initial, morning, evening]
+        default: manual
+      slot:
+        description: "Slot key (optional; filled in by Run now)"
+        type: string
+        required: false
+
+# One run at a time. The pipeline's own lease lock also prevents overlap.
+concurrency:
+  group: market-radar-pipeline
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Run pipeline
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          DATABASE_POOL_MAX: "5"
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          OPENAI_BASE_URL: ${{ secrets.OPENAI_BASE_URL }}
+          VOYAGE_API_KEY: ${{ secrets.VOYAGE_API_KEY }}
+          TAVILY_API_KEY: ${{ secrets.TAVILY_API_KEY }}
+          BRAVE_SEARCH_API_KEY: ${{ secrets.BRAVE_SEARCH_API_KEY }}
+          AI_PRICE_OVERRIDES: ${{ secrets.AI_PRICE_OVERRIDES }}
+          FETCH_USER_AGENT: ${{ secrets.FETCH_USER_AGENT }}
+          RUN_KIND: ${{ inputs.kind }}
+          RUN_SLOT: ${{ inputs.slot }}
+        run: |
+          if [ -z "$DATABASE_URL" ]; then echo "::error::DATABASE_URL secret is not set"; exit 1; fi
+          # Secrets that are not set arrive as empty strings; unset them so the app's defaults apply.
+          for v in OPENAI_API_KEY OPENAI_BASE_URL VOYAGE_API_KEY TAVILY_API_KEY BRAVE_SEARCH_API_KEY AI_PRICE_OVERRIDES FETCH_USER_AGENT; do
+            if [ -z "${!v}" ]; then unset "$v"; fi
+          done
+          args=(--kind "${RUN_KIND:-manual}")
+          if [ -n "$RUN_SLOT" ]; then args+=(--slot "$RUN_SLOT"); fi
+          npm run pipeline:run -- "${args[@]}"
