@@ -1,7 +1,7 @@
 import { after } from "next/server";
 import { route } from "@/lib/api";
 import { runPipeline } from "@/lib/pipeline/runner";
-import { dispatchGithubRun, githubDispatchConfig, pipelineRunner } from "@/lib/pipeline/dispatch";
+import { dispatchGithubRun, explainDispatchError, githubDispatchConfig, pipelineRunner } from "@/lib/pipeline/dispatch";
 
 export const dynamic = "force-dynamic";
 // 300 s is the most Vercel's free (Hobby) plan allows. Longer runs: PIPELINE_RUNNER=github (see dispatch.ts).
@@ -25,7 +25,8 @@ export const POST = route(async ({ db, user }) => {
       await dispatchGithubRun(cfg, { kind: "manual", slot: slotKey });
     } catch (e) {
       console.error("[runs]", e instanceof Error ? e.message : e);
-      return Response.json({ error: "Could not start the run on GitHub Actions. Check GITHUB_DISPATCH_TOKEN and GITHUB_REPOSITORY." }, { status: 502 });
+      // Administrators only: the message names the cause and fix, and never includes the token.
+      return Response.json({ error: explainDispatchError(e, cfg) }, { status: 502 });
     }
     return { started: true, slotKey, runner: "github", message: "Run queued. It starts in about a minute." };
   }

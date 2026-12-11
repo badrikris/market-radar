@@ -31,7 +31,36 @@ export function githubDispatchConfig(env: NodeJS.ProcessEnv = process.env): Gith
   return { token, repository, ref: env.GITHUB_WORKFLOW_REF?.trim() || "main", workflow: env.GITHUB_WORKFLOW_FILE?.trim() || "pipeline.yml" };
 }
 
-/** Starts the pipeline workflow on GitHub Actions. Throws with a readable message on failure. */
+/** A failed workflow dispatch. `githubMessage` is GitHub's own error text (never contains the token). */
+export class DispatchError extends Error {
+  constructor(
+    readonly status: number,
+    readonly githubMessage: string,
+  ) {
+    super(`GitHub workflow dispatch failed (${status})${githubMessage ? `: ${githubMessage}` : ""}`);
+  }
+}
+
+/** Plain-language cause and fix for a failed dispatch, shown to administrators. */
+export function explainDispatchError(e: unknown, cfg: Pick<GithubDispatchConfig, "repository" | "ref" | "workflow">): string {
+  if (!(e instanceof DispatchError)) return `Could not reach GitHub to start the run (${e instanceof Error ? e.message : "network error"}). Try again in a minute.`;
+  const gh = e.githubMessage ? ` GitHub said: "${e.githubMessage}".` : "";
+  const prefix = `Could not start the run on GitHub Actions (HTTP ${e.status}).${gh}`;
+  switch (e.status) {
+    case 401:
+      return `${prefix} GITHUB_DISPATCH_TOKEN is not valid: it was copied incompletely, revoked or has expired. Create a new token, update the variable in your host and redeploy.`;
+    case 403:
+      return `${prefix} The token cannot start workflows in ${cfg.repository}. Edit the token on GitHub: Repository access must include ${cfg.repository}, and Permissions → Actions must be "Read and write". If the repository belongs to an organisation, an owner may need to approve the token.`;
+    case 404:
+      return `${prefix} GitHub cannot find ${cfg.repository} or its ${cfg.workflow} workflow with this token. Check that GITHUB_REPOSITORY is exactly owner/name, that the token's Repository access includes it, and that the workflow is on the default branch.`;
+    case 422:
+      return `${prefix} The branch "${cfg.ref}" does not exist or does not contain ${cfg.workflow}. Set GITHUB_WORKFLOW_REF to the branch that has the workflow (usually main).`;
+    default:
+      return `${prefix} Try again in a minute. If it keeps failing, check githubstatus.com.`;
+  }
+}
+
+/** Starts the pipeline workflow on GitHub Actions. Throws DispatchError when GitHub refuses. */
 export async function dispatchGithubRun(cfg: GithubDispatchConfig, inputs: Record<string, string>, fetchImpl: typeof fetch = fetch): Promise<void> {
   const url = `https://api.github.com/repos/${cfg.repository}/actions/workflows/${encodeURIComponent(cfg.workflow)}/dispatches`;
   const res = await fetchImpl(url, {
@@ -46,7 +75,13 @@ export async function dispatchGithubRun(cfg: GithubDispatchConfig, inputs: Recor
     body: JSON.stringify({ ref: cfg.ref, inputs }),
   });
   if (res.status !== 204 && res.status !== 200) {
-    const detail = await res.text().catch(() => "");
-    throw new Error(`GitHub workflow dispatch failed (${res.status})${detail ? `: ${detail.slice(0, 200)}` : ""}`);
+    const text = await res.text().catch(() => "");
+    let message = "";
+    try {
+      message = String((JSON.parse(text) as { message?: unknown }).message ?? "");
+    } catch {
+      message = text;
+    }
+    throw new DispatchError(res.status, message.replace(/\s+/g, " ").trim().slice(0, 200));
   }
 }
