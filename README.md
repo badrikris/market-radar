@@ -94,9 +94,21 @@ Every trigger calls the same scheduler tick. The tick runs only a slot that is d
 | Option | When to use | Configuration |
 | --- | --- | --- |
 | A. Worker process | Docker, VMs, Render, Railway, Fly.io | `SCHEDULER_MODE=worker`; run `npm run worker` as a second process. The worker ticks every minute (`SCHEDULER_INTERVAL_MS`). It applies migrations and seeds defaults on first start. |
-| B. Vercel Cron | Vercel | `SCHEDULER_MODE=cron`; set `CRON_SECRET` and add `"crons": [{ "path": "/api/cron", "schedule": "*/15 * * * *" }]` to `vercel.json`. Vercel sends `Authorization: Bearer <CRON_SECRET>` automatically. Check that the function duration limit of your plan covers a run (`runTimeoutMinutes`). |
+| B. Vercel Cron | Vercel | `SCHEDULER_MODE=cron`; set `CRON_SECRET` and add `"crons": [{ "path": "/api/cron", "schedule": "*/15 * * * *" }]` to `vercel.json`. Vercel sends `Authorization: Bearer <CRON_SECRET>` automatically. Needs Vercel Pro: Hobby allows only one cron call a day (±59 minutes) and stops functions after 300 seconds, which is shorter than a run. On Hobby, use option E. |
 | C. Supabase pg_cron | Any host where you prefer the database to trigger runs | `SCHEDULER_MODE=cron`; schedule `pg_net` to call `/api/cron` every 15 minutes with the bearer token. Example below. |
 | D. Embedded | One long-running Node server | `SCHEDULER_MODE=embedded`; the scheduler loop starts inside the Next.js server (`src/instrumentation.ts`). Do not use with several instances or on serverless. |
+| E. GitHub Actions (free) | Vercel Hobby, or any host without a long-running process | `.github/workflows/scheduled-runs.yml` runs `npm run scheduler:tick` on a GitHub runner at 07:00 and 18:00 IST, with a catch-up tick 45 minutes after each. The run happens on the runner (up to 6 hours), not in a web function. Set `SCHEDULER_MODE=cron` on the web host and add the repository secrets listed below. |
+
+### GitHub Actions setup (option E)
+
+1. In the GitHub repository, open **Settings → Secrets and variables → Actions** and add these repository secrets:
+   - `DATABASE_URL`: the Supabase **Session pooler** connection string (Project → Connect). GitHub runners have no IPv6, so the direct `db.<ref>.supabase.co` host does not work.
+   - `ANTHROPIC_API_KEY` or `OPENAI_API_KEY`, matching the provider in **Settings → AI**.
+   - Optional, only if you use them in the app: `TAVILY_API_KEY`, `BRAVE_SEARCH_API_KEY`, `VOYAGE_API_KEY`, `OPENAI_BASE_URL`, `AI_PRICE_OVERRIDES`, `FETCH_USER_AGENT`.
+2. In the app, turn on **Settings → Agent schedule** (07:00 and 18:00, Asia/Kolkata).
+3. On the **Actions** tab, open **Scheduled runs** and press **Run workflow** once to check the setup. The log ends with the tick result, for example `{"status":"idle","reason":"no slot due"}` outside the run times.
+
+The workflow file holds the times in UTC (`30 1 * * *` is 07:00 IST, `30 12 * * *` is 18:00 IST). If you change the times in Settings, change the cron lines too. GitHub may start a scheduled workflow late when it is busy; the catch-up tick and the 6-hour grace window cover that. GitHub pauses scheduled workflows in a public repository after 60 days without commits and emails the owner; re-enable it from the Actions tab.
 
 Supabase pg_cron example (enable the `pg_cron` and `pg_net` extensions first; store the secret in Supabase Vault in production):
 
