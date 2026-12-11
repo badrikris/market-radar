@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Activity, AlertTriangle, CheckCircle2, Loader2, LogOut, Moon, Play, Receipt, Search, Settings, Sun, User } from "lucide-react";
 import { toast } from "sonner";
 import { Logo } from "./logo";
@@ -33,6 +33,14 @@ export function Header({ user, initialStatus }: { user: HeaderUser; initialStatu
     const r = await fetch("/api/status");
     if (r.ok) setStatus(await r.json());
   }, []);
+
+  // When a run finishes, reload the server-rendered page so the new briefing and feed appear without a manual reload.
+  const wasRunning = useRef(!!initialStatus.current);
+  const isRunning = !!status.current;
+  useEffect(() => {
+    if (wasRunning.current && !isRunning) router.refresh();
+    wasRunning.current = isRunning;
+  }, [isRunning, router]);
 
   useEffect(() => {
     const t = setInterval(refresh, status.current ? 10_000 : 60_000);

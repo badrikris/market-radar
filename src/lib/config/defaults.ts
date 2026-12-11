@@ -149,7 +149,7 @@ export const DEFAULT_SETTINGS = {
     maxSearchCallsPerRun: 40,
     maxDocumentsPerRun: 300,
     maxDeepResearchPerRun: 10,
-    maxTokensPerRun: 600_000,
+    maxTokensPerRun: 2_000_000,
     maxCostUsdPerRun: 5,
     fetchTimeoutMs: 15_000,
     perHostDelayMs: 1_000,

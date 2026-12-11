@@ -78,7 +78,7 @@ See [sources.md](sources.md). Summary:
 
 | Setting | Default | Effect |
 | --- | --- | --- |
-| `maxTokensPerRun` | 600 000 | AI calls stop when the next call would exceed it. |
+| `maxTokensPerRun` | 2 000 000 | AI calls stop when the next call would exceed it. A quarter of this and of the cost limit is kept for the briefing (synthesis) while items are processed. |
 | `maxCostUsdPerRun` | 5 | AI calls stop when the estimate reaches it. |
 | `maxDeepResearchPerRun` | 10 | Signals verified by the Researcher per run. |
 | `maxSearchCallsPerRun` | 40 | Web search requests per run. |

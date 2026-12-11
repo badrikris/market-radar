@@ -149,6 +149,22 @@ describe("AI gateway accounting", () => {
     expect(ai.totalTokens).toBe(9500);
   });
 
+  it("holds back part of the budget for synthesis while items are processed", async () => {
+    const provider: AiProvider = { name: "fake", async generate() { return { data: { ok: true } as never, model: "m", usage: { inputTokens: 700, outputTokens: 0 } }; } };
+    const ai = new AiGateway(provider, cfg, { maxTokensPerRun: 10_000, maxCostUsdPerRun: 10 });
+    ai.reserveShare = 0.25;
+    let n = 0;
+    while (ai.canSpend()) {
+      await ai.run({ ...req, task: "classification" });
+      n++;
+    }
+    expect(ai.totalTokens + 4000).toBeGreaterThan(7500); // stopped at 75% of the token budget
+    expect(ai.denied).toBe(1);
+    ai.reserveShare = 0;
+    expect(ai.canSpend()).toBe(true); // the reserve is available to synthesis
+    expect(n).toBe(6);
+  });
+
   it("names the GitHub Actions run when running on Actions", () => {
     expect(runnerInfo({ GITHUB_ACTIONS: "true", GITHUB_RUN_ID: "42", GITHUB_REPOSITORY: "o/r", GITHUB_SERVER_URL: "https://github.com" } as unknown as NodeJS.ProcessEnv))
       .toEqual({ runner: "github", url: "https://github.com/o/r/actions/runs/42" });

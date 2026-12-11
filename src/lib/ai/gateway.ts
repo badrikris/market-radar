@@ -76,6 +76,14 @@ export class AiGateway {
   costUsd = 0;
   calls = 0;
 
+  /**
+   * Share of the run budget held back for the synthesis stage while items are being processed, so a large scan
+   * cannot use up the whole budget before the briefing is written. The runner sets it to 0 before synthesis.
+   */
+  reserveShare = 0;
+  /** Calls refused because of the budget or the reserve. */
+  denied = 0;
+
   /** Called after every billed call, including ones that failed after the provider charged for them. */
   onUsage?: (r: AiUsageRecord) => Promise<void> | void;
 
@@ -98,11 +106,13 @@ export class AiGateway {
   }
 
   canSpend(estimatedTokens = 4000): boolean {
-    return (
+    const share = 1 - Math.min(0.9, Math.max(0, this.reserveShare));
+    const ok =
       this.available &&
-      this.totalTokens + estimatedTokens <= this.limits.maxTokensPerRun &&
-      this.costUsd < this.limits.maxCostUsdPerRun
-    );
+      this.totalTokens + estimatedTokens <= this.limits.maxTokensPerRun * share &&
+      this.costUsd < this.limits.maxCostUsdPerRun * share;
+    if (!ok && this.available) this.denied++;
+    return ok;
   }
 
   async run<T>(req: StructuredRequest<T>): Promise<StructuredResult<T>> {

@@ -41,6 +41,8 @@ export type RunOutcome =
   | { status: "succeeded" | "partial" | "failed"; runId: string; error?: string };
 
 const LOCK_KEY = "pipeline_lock";
+/** Share of the per-run AI budget kept for synthesis (analyst, opportunity explorer, critic). */
+export const SYNTHESIS_RESERVE = 0.25;
 
 /** Lease-based lock stored in Postgres (works across processes and connection pools). */
 export async function acquireLock(db: Db, holder: string, leaseMinutes: number): Promise<boolean> {
@@ -183,6 +185,9 @@ export async function runPipeline(db: Db, req: RunRequest, deps: RunDeps = {}): 
       const orgs: OrgRef[] = (await db.query<{ name: string; aliases: string[]; strategic_importance: number; on_watchlist: boolean }>("select name, aliases, strategic_importance, on_watchlist from organisations")).rows.map((o) => ({ name: o.name, aliases: o.aliases, strategicImportance: o.strategic_importance, onWatchlist: o.on_watchlist }));
       const keywords = (await db.query<{ value: string }>("select value from watchlists where active and kind in ('keyword','technology')")).rows.map((r) => r.value);
 
+      // Hold back part of the AI budget for synthesis while items are processed.
+      ai.reserveShare = SYNTHESIS_RESERVE;
+
       // Agent 1: Scout
       ctx.progress("scout", "Collecting sources");
       await ctx.log("info", "scout", "Collecting sources");
@@ -213,6 +218,12 @@ export async function runPipeline(db: Db, req: RunRequest, deps: RunDeps = {}): 
         }
       }
 
+      if (ai.denied > 0) {
+        const note = `AI curation stopped for some items to keep ${Math.round(SYNTHESIS_RESERVE * 100)}% of the AI budget for the briefing (${ai.totalTokens.toLocaleString("en-GB")} tokens used); those items were classified without AI`;
+        stats.stagesSkipped.push(note);
+        await ctx.log("warn", "process", note);
+      }
+
       ctx.progress("research", "Deep research", 0, touched.length);
       await ctx.log("info", "researcher", `Deep research on up to ${Math.min(touched.length, settings.limits.maxDeepResearchPerRun)} signals`);
 
@@ -230,6 +241,7 @@ export async function runPipeline(db: Db, req: RunRequest, deps: RunDeps = {}): 
         [rid, briefingKind, istDate, status, sourcesReviewed, stats.signalsCreated, stats.materialUpdates, touched],
       );
       if (stats.newEvents + stats.materialUpdates > 0 || kind === "initial") {
+        ai.reserveShare = 0;
         ctx.progress("synthesis", "Writing the briefing");
         await ctx.log("info", "analyst", "Synthesis: insights, themes, opportunities and threats");
         await ctx.heartbeat();
