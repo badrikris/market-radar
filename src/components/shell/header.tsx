@@ -46,7 +46,7 @@ export function Header({ user, initialStatus }: { user: HeaderUser; initialStatu
     const r = await fetch("/api/runs", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" });
     setStarting(false);
     const j = await r.json().catch(() => ({}));
-    if (r.ok) toast.success("Intelligence run started");
+    if (r.ok) toast.success(j.message ?? "Intelligence run started");
     else toast.error(j.error ?? "Could not start a run");
     refresh();
   }

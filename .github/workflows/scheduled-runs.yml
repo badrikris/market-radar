@@ -1,0 +1,82 @@
+# Scheduled Market Radar runs on GitHub Actions (free for public repositories).
+#
+# Each trigger runs one scheduler tick on the runner, against the hosted database. The tick starts a
+# run only when a slot from Settings → Agent schedule is due (07:00 and 18:00 Asia/Kolkata by default,
+# 6-hour grace window). Slot keys and the database lease lock make ticks idempotent, so the extra
+# catch-up ticks below never start a second run for the same slot.
+#
+# Runs here are not limited by serverless function timeouts (a job may run for up to 6 hours).
+#
+# Required repository secrets (Settings → Secrets and variables → Actions):
+#   DATABASE_URL       Supabase "Session pooler" connection string (GitHub runners have no IPv6,
+#                      so the direct db.<ref>.supabase.co host does not work)
+#   ANTHROPIC_API_KEY  or OPENAI_API_KEY, whichever provider is selected in Settings → AI
+# Optional: OPENAI_BASE_URL, VOYAGE_API_KEY, TAVILY_API_KEY, BRAVE_SEARCH_API_KEY, AI_PRICE_OVERRIDES,
+#   FETCH_USER_AGENT (same meaning as in .env.example).
+#
+# GitHub can start scheduled workflows late at busy times, and pauses them in public repositories
+# after 60 days without repository activity (it emails the owner; re-enable on the Actions tab).
+
+name: Scheduled runs
+
+on:
+  schedule:
+    # Cron times are UTC. IST is UTC+5:30 with no daylight saving.
+    - cron: "30 1 * * *"   # 07:00 IST, morning run
+    - cron: "15 2 * * *"   # 07:45 IST, catch-up tick if the first one was dropped
+    - cron: "30 12 * * *"  # 18:00 IST, evening run
+    - cron: "15 13 * * *"  # 18:45 IST, catch-up tick
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: market-radar-scheduler
+  cancel-in-progress: false
+
+jobs:
+  tick:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Check configuration
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: |
+          if [ -z "$DATABASE_URL" ]; then
+            echo "::error::Set the DATABASE_URL repository secret (Supabase session pooler string) to enable scheduled runs."
+            exit 1
+          fi
+
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci --no-audit --no-fund
+
+      - name: Scheduler tick
+        env:
+          NODE_ENV: production
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          DATABASE_POOL_MAX: "3"
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          OPENAI_BASE_URL: ${{ secrets.OPENAI_BASE_URL }}
+          VOYAGE_API_KEY: ${{ secrets.VOYAGE_API_KEY }}
+          TAVILY_API_KEY: ${{ secrets.TAVILY_API_KEY }}
+          BRAVE_SEARCH_API_KEY: ${{ secrets.BRAVE_SEARCH_API_KEY }}
+          AI_PRICE_OVERRIDES: ${{ secrets.AI_PRICE_OVERRIDES }}
+          FETCH_USER_AGENT: ${{ secrets.FETCH_USER_AGENT }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          APP_BASE_URL: ${{ secrets.APP_BASE_URL }}
+        run: |
+          # Secrets that are not set arrive as empty strings; unset them so the app's defaults apply.
+          for v in OPENAI_API_KEY OPENAI_BASE_URL ANTHROPIC_API_KEY VOYAGE_API_KEY TAVILY_API_KEY BRAVE_SEARCH_API_KEY AI_PRICE_OVERRIDES FETCH_USER_AGENT TELEGRAM_BOT_TOKEN TELEGRAM_CHAT_ID APP_BASE_URL; do
+            [ -z "${!v}" ] && unset "$v"
+          done
+          npm run --silent scheduler:tick

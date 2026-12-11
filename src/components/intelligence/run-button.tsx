@@ -14,7 +14,7 @@ export function RunNowButton({ running, size = "default" }: { running: boolean; 
     const r = await fetch("/api/runs", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" });
     const j = await r.json().catch(() => ({}));
     setStarting(false);
-    if (r.ok) toast.success("Intelligence run started. The briefing appears here when it finishes.");
+    if (r.ok) toast.success(`${j.message ?? "Intelligence run started."} The briefing appears here when it finishes.`);
     else toast.error(j.error ?? "Could not start a run");
     window.dispatchEvent(new Event("mr:refresh-status"));
     router.refresh();
