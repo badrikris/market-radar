@@ -73,6 +73,14 @@ export const TelegramSchema = z.object({
 export type TelegramConfig = z.infer<typeof TelegramSchema>;
 
 /** Agent 8 (Evaluator): audits insights, opportunities, threats and the feed after each run. */
+export const BillingSchema = z.object({
+  /** USD per web search call, by provider. Tavily basic search = 1 credit (USD 0.008 pay-as-you-go); Brave = USD 5 per 1,000. */
+  searchPriceUsd: z.object({ tavily: z.number().min(0), brave: z.number().min(0) }),
+  /** Month-to-date budget for AI and search together. 0 = no monthly budget. AI stages stop when it is reached. */
+  monthlyBudgetUsd: z.number().min(0),
+});
+export type BillingConfig = z.infer<typeof BillingSchema>;
+
 export const EvaluationSchema = z.object({
   enabled: z.boolean(),
   /** Insights/opportunities/threats sent to the LLM judge per evaluation (0 disables the judge). */
@@ -146,7 +154,7 @@ export const DEFAULT_SETTINGS = {
     maxSearchCallsPerRun: 40,
     maxDocumentsPerRun: 300,
     maxDeepResearchPerRun: 10,
-    maxTokensPerRun: 600_000,
+    maxTokensPerRun: 2_000_000,
     maxCostUsdPerRun: 5,
     fetchTimeoutMs: 15_000,
     perHostDelayMs: 1_000,
@@ -166,6 +174,7 @@ export const DEFAULT_SETTINGS = {
   search: { provider: "tavily", queriesPerOrganisation: 1 },
   notifications: { emailBriefing: false },
   telegram: { enabled: true, maxHighlights: 10, sendWhenEmpty: false } satisfies TelegramConfig,
+  billing: { searchPriceUsd: { tavily: 0.008, brave: 0.005 }, monthlyBudgetUsd: 0 } satisfies BillingConfig,
   evaluation: {
     enabled: true,
     sampleSize: 6,
@@ -198,16 +207,21 @@ export const SETTING_SCHEMAS = {
   notifications: NotificationDefaultsSchema,
   telegram: TelegramSchema,
   evaluation: EvaluationSchema,
+  billing: BillingSchema,
 } as const;
 
 export type SettingKey = keyof typeof SETTING_SCHEMAS;
 export type SettingValue<K extends SettingKey> = z.infer<(typeof SETTING_SCHEMAS)[K]>;
 
-/** Indicative list prices (USD per million tokens, Dec 2026) used for cost estimates and run budgets. Override with AI_PRICE_OVERRIDES (JSON). */
-export const MODEL_PRICES: Record<string, { input: number; output: number }> = {
+/**
+ * List prices (USD per million tokens, Dec 2026) used for cost estimates and run budgets. Override with AI_PRICE_OVERRIDES (JSON),
+ * for example {"claude-sonnet-5-5":{"input":2,"output":10}}. cacheRead / cacheWrite default to 0.1x / 1.25x the input price.
+ */
+export interface ModelPrice { input: number; output: number; cacheRead?: number; cacheWrite?: number }
+export const MODEL_PRICES: Record<string, ModelPrice> = {
   "claude-haiku-5-5": { input: 0.1, output: 0.5 },
-  "claude-sonnet-5-5": { input: 2, output: 10 },
-  "claude-opus-5-5": { input: 4, output: 20 },
+  "claude-sonnet-5-5": { input: 2, output: 10, cacheRead: 0.1 },
+  "claude-opus-5-5": { input: 4, output: 20, cacheRead: 0.2 },
   "gpt-4.1-mini": { input: 0.4, output: 1.6 },
   "gpt-4.1": { input: 2, output: 8 },
   default: { input: 3, output: 15 },

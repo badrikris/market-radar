@@ -355,9 +355,36 @@ export function LimitsTab() {
             </div>
           </Section>
           <SaveBar dirty={s.dirty} saving={s.saving} onSave={s.save} onReset={s.reset} note={s.dirty ? undefined : <UpdatedNote updated={s.updated} />} />
+          <BillingSettings />
         </div>
       ) : null}
     </Gate>
+  );
+}
+
+function BillingSettings() {
+  const s = useSetting("billing");
+  const d = s.draft;
+  if (!d) return null;
+  const setPrice = (k: "tavily" | "brave", v: number) => s.setDraft({ ...d, searchPriceUsd: { ...d.searchPriceUsd, [k]: v } });
+  return (
+    <div className="mt-6">
+      <Section title="Billing" description="Used for the cost figures in Billing & runs. The monthly budget covers AI and search together; when it is reached, runs still collect sources but skip AI stages until the next month.">
+        <div className="grid max-w-2xl gap-4 sm:grid-cols-2">
+          <Field label="Monthly budget (USD)" hint="0 means no monthly budget." htmlFor="bill-monthly">
+            <Input id="bill-monthly" type="number" min={0} step={1} value={d.monthlyBudgetUsd} onChange={(e) => s.setDraft({ ...d, monthlyBudgetUsd: Number(e.target.value) })} />
+          </Field>
+          <div />
+          <Field label="Tavily price per search (USD)" hint="A basic search uses 1 credit. Pay-as-you-go is USD 0.008 per credit." htmlFor="bill-tavily">
+            <Input id="bill-tavily" type="number" min={0} step={0.001} value={d.searchPriceUsd.tavily} onChange={(e) => setPrice("tavily", Number(e.target.value))} />
+          </Field>
+          <Field label="Brave price per search (USD)" hint="USD 5 per 1,000 requests is 0.005." htmlFor="bill-brave">
+            <Input id="bill-brave" type="number" min={0} step={0.001} value={d.searchPriceUsd.brave} onChange={(e) => setPrice("brave", Number(e.target.value))} />
+          </Field>
+        </div>
+      </Section>
+      <SaveBar dirty={s.dirty} saving={s.saving} onSave={s.save} onReset={s.reset} note={s.dirty ? undefined : <UpdatedNote updated={s.updated} />} />
+    </div>
   );
 }
 

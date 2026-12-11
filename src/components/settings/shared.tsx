@@ -245,6 +245,7 @@ export interface AdminSettingsView {
     ranking_weights: Record<string, number>;
     feed_mix: Record<string, number>;
     telegram: { enabled: boolean; maxHighlights: number; sendWhenEmpty: boolean };
+    billing: { searchPriceUsd: { tavily: number; brave: number }; monthlyBudgetUsd: number };
   };
   updated: Record<string, { at: string; by: string | null }>;
   env: { ai: EnvVar[]; search: EnvVar[]; runtime: EnvVar[]; telegram: EnvVar[] };

@@ -12,6 +12,7 @@ import { runDeepResearch } from "./agents/researcher";
 import { runSynthesis, updateThemesHeuristic } from "./agents/synthesis";
 import { runEvaluation } from "@/lib/eval/evaluator";
 import { notifyRunHighlights, type NotifyDeps } from "@/lib/notify/telegram";
+import { meteredSearch, monthToDateSpend, round6, RunMonitor, runnerInfo } from "./live";
 
 export interface RunDeps {
   fetch?: FetchFn;
@@ -22,6 +23,9 @@ export interface RunDeps {
   now?: () => Date;
   /** Telegram delivery overrides; null turns delivery off (tests). */
   telegram?: NotifyDeps | null;
+  /** Liveness heartbeat interval; 0 turns the timer off (tests). Default 20 s. */
+  heartbeatMs?: number;
+  env?: NodeJS.ProcessEnv;
 }
 
 export interface RunRequest {
@@ -37,6 +41,8 @@ export type RunOutcome =
   | { status: "succeeded" | "partial" | "failed"; runId: string; error?: string };
 
 const LOCK_KEY = "pipeline_lock";
+/** Share of the per-run AI budget kept for synthesis (analyst, opportunity explorer, critic). */
+export const SYNTHESIS_RESERVE = 0.25;
 
 /** Lease-based lock stored in Postgres (works across processes and connection pools). */
 export async function acquireLock(db: Db, holder: string, leaseMinutes: number): Promise<boolean> {
@@ -96,13 +102,31 @@ export async function runPipeline(db: Db, req: RunRequest, deps: RunDeps = {}): 
       : new Date(Math.min(new Date(last.lookback_to).getTime(), now.getTime() - 3 * 3600_000));
     const kind: RunKind = !last && req.kind !== "manual" ? "initial" : req.kind;
 
-    await db.query("update agent_runs set status = 'running', kind = $2, started_at = now(), heartbeat_at = now(), lookback_from = $3, lookback_to = $4 where id = $1", [runId, kind, lookbackFrom.toISOString(), now.toISOString()]);
+    const where = runnerInfo(deps.env ?? process.env);
+    await db.query(
+      `update agent_runs set status = 'running', kind = $2, started_at = now(), heartbeat_at = now(), lookback_from = $3, lookback_to = $4,
+              runner = $5, runner_url = $6, current_stage = 'starting', progress = '{}', est_tokens = 0, est_cost_usd = 0, search_calls = 0, search_cost_usd = 0
+        where id = $1`,
+      [runId, kind, lookbackFrom.toISOString(), now.toISOString(), where.runner, where.url],
+    );
+
+    // Monthly budget (AI and search together): the AI cap for this run is whatever is left of it.
+    const stats = emptyStats();
+    const monthly = settings.billing.monthlyBudgetUsd;
+    const spentThisMonth = monthly > 0 ? await monthToDateSpend(db, settings.schedule.timezone, runId) : 0;
+    const aiCap = monthly > 0 ? Math.max(0, Math.min(settings.limits.maxCostUsdPerRun, monthly - spentThisMonth)) : settings.limits.maxCostUsdPerRun;
+    if (monthly > 0 && aiCap < settings.limits.maxCostUsdPerRun) {
+      stats.stagesSkipped.push(aiCap <= 0 ? `AI interpretation (monthly budget of $${monthly} reached)` : `AI budget reduced to $${aiCap.toFixed(2)} (monthly budget)`);
+    }
 
     const resolved = resolveAi(settings.ai);
     const provider = deps.provider !== undefined ? deps.provider : resolved.provider;
-    const ai = new AiGateway(provider, settings.ai, settings.limits);
-    const search = deps.search !== undefined ? deps.search : resolveSearch(settings.search.provider).search;
-    const stats = emptyStats();
+    const ai = new AiGateway(provider, settings.ai, { ...settings.limits, maxCostUsdPerRun: aiCap });
+    const monitor = new RunMonitor(db, runId, ai, stats);
+    ai.onUsage = (r) => monitor.recordAi(r, provider?.name ?? "none");
+    const rawSearch = deps.search !== undefined ? deps.search : resolveSearch(settings.search.provider).search;
+    const searchPrice = rawSearch ? (settings.billing.searchPriceUsd as Record<string, number>)[rawSearch.name] ?? 0 : 0;
+    const search = rawSearch ? meteredSearch(rawSearch, searchPrice, monitor) : null;
     const started = Date.now();
     const deadline = started + settings.schedule.runTimeoutMinutes * 60_000;
     const rid = runId;
@@ -113,16 +137,20 @@ export async function runPipeline(db: Db, req: RunRequest, deps: RunDeps = {}): 
       fetch: deps.fetch ?? createFetcher(settings.limits.perHostDelayMs),
       search, stats, deadline, verifyImages: deps.verifyImages ?? true,
       heartbeat: async () => {
-        await db.query("update agent_runs set heartbeat_at = now(), stats = $2 where id = $1", [rid, JSON.stringify(stats)]);
+        await monitor.flush();
         await acquireLock(db, holder, settings.schedule.runTimeoutMinutes + 5);
       },
+      log: (level, stage, message, data) => monitor.log(level, stage, message, data),
+      progress: (stage, label, done, total) => monitor.setProgress(stage, label, done, total),
       timeLeft: () => Date.now() < deadline,
       error: async (agent, message, detail, sourceId) => {
+        await monitor.log("error", agent, message);
         await db.query("insert into agent_errors(run_id, agent, source_id, message, detail) values ($1,$2,$3,$4,$5)", [rid, agent, sourceId ?? null, message.slice(0, 500), detail == null ? null : String(typeof detail === "string" ? detail : JSON.stringify(detail)).slice(0, 4000)]);
       },
       step: async (agent, step, fn, meta) => {
         const t0 = new Date();
         const tokens0 = ai.totalTokens, cost0 = ai.costUsd;
+        monitor.enterStep(agent, step);
         try {
           const out = await fn();
           await db.query("insert into agent_steps(run_id, agent, step, status, subject_id, input, output, tokens, cost_usd, started_at, finished_at) values ($1,$2,$3,'ok',$4,$5,$6,$7,$8,$9, now())", [
@@ -132,10 +160,23 @@ export async function runPipeline(db: Db, req: RunRequest, deps: RunDeps = {}): 
         } catch (e) {
           await db.query("insert into agent_steps(run_id, agent, step, status, subject_id, output, started_at, finished_at) values ($1,$2,$3,'error',$4,$5,$6, now())", [rid, agent, step, meta?.subjectId ?? null, JSON.stringify({ error: (e as Error).message }), t0.toISOString()]);
           throw e;
+        } finally {
+          monitor.exitStep();
         }
       },
     };
     if (!ai.available) stats.stagesSkipped.push(`AI interpretation (missing: ${resolved.status.missing.join(", ") || "provider disabled"})`);
+
+    const heartbeatMs = deps.heartbeatMs ?? 20_000;
+    monitor.start(heartbeatMs, ctx.heartbeat);
+    await ctx.log("info", "run", `Run started (${kind}) on ${where.runner}`, {
+      window: { from: lookbackFrom.toISOString(), to: now.toISOString() },
+      aiCostLimitUsd: aiCap,
+      ai: ai.available ? settings.ai.models : null,
+      search: rawSearch ? { provider: rawSearch.name, pricePerCallUsd: searchPrice } : null,
+      runnerUrl: where.url,
+    });
+    for (const skipped of stats.stagesSkipped) await ctx.log("warn", "run", `Skipped: ${skipped}`);
 
     let failed = false;
     let fatal: string | undefined;
@@ -144,8 +185,15 @@ export async function runPipeline(db: Db, req: RunRequest, deps: RunDeps = {}): 
       const orgs: OrgRef[] = (await db.query<{ name: string; aliases: string[]; strategic_importance: number; on_watchlist: boolean }>("select name, aliases, strategic_importance, on_watchlist from organisations")).rows.map((o) => ({ name: o.name, aliases: o.aliases, strategicImportance: o.strategic_importance, onWatchlist: o.on_watchlist }));
       const keywords = (await db.query<{ value: string }>("select value from watchlists where active and kind in ('keyword','technology')")).rows.map((r) => r.value);
 
+      // Hold back part of the AI budget for synthesis while items are processed.
+      ai.reserveShare = SYNTHESIS_RESERVE;
+
       // Agent 1: Scout
+      ctx.progress("scout", "Collecting sources");
+      await ctx.log("info", "scout", "Collecting sources");
       const items = await runScout(ctx);
+      await ctx.log("info", "scout", `Found ${items.length} new items to process`, { sourcesAccessed: stats.sourcesAccessed, sourcesFailed: stats.sourcesFailed, searchCalls: stats.searchCalls, duplicates: stats.duplicateArticles });
+      ctx.progress("process", "Processing items", 0, items.length);
       await ctx.heartbeat();
 
       // Agents 2, 3, 7: per item research, history, curation. Item failures are isolated.
@@ -163,10 +211,24 @@ export async function runPipeline(db: Db, req: RunRequest, deps: RunDeps = {}): 
           failed = true;
           await ctx.error("pipeline", `Item failed: ${item.url}`, (e as Error).stack ?? (e as Error).message, item.sourceId);
         }
-        if (++i % 10 === 0) await ctx.heartbeat();
+        ctx.progress("process", "Processing items", ++i, items.length);
+        if (i % 10 === 0 || i === items.length) {
+          await ctx.heartbeat();
+          await ctx.log("info", "process", `Processed ${i} of ${items.length} items`, { newEvents: stats.newEvents, materialUpdates: stats.materialUpdates, filtered: stats.articlesFiltered, costUsd: round6(ai.costUsd) });
+        }
       }
 
+      if (ai.denied > 0) {
+        const note = `AI curation stopped for some items to keep ${Math.round(SYNTHESIS_RESERVE * 100)}% of the AI budget for the briefing (${ai.totalTokens.toLocaleString("en-GB")} tokens used); those items were classified without AI`;
+        stats.stagesSkipped.push(note);
+        await ctx.log("warn", "process", note);
+      }
+
+      ctx.progress("research", "Deep research", 0, touched.length);
+      await ctx.log("info", "researcher", `Deep research on up to ${Math.min(touched.length, settings.limits.maxDeepResearchPerRun)} signals`);
+
       await runDeepResearch(ctx, touched).catch(async (e) => { failed = true; await ctx.error("researcher", "Deep research stage failed", (e as Error).message); });
+      ctx.progress("themes", "Updating themes");
       await updateThemesHeuristic(ctx).catch(async (e) => { failed = true; await ctx.error("analyst", "Theme tracking failed", (e as Error).message); });
 
       // Briefing shell first, so a synthesis failure still leaves an auditable briefing.
@@ -179,6 +241,10 @@ export async function runPipeline(db: Db, req: RunRequest, deps: RunDeps = {}): 
         [rid, briefingKind, istDate, status, sourcesReviewed, stats.signalsCreated, stats.materialUpdates, touched],
       );
       if (stats.newEvents + stats.materialUpdates > 0 || kind === "initial") {
+        ai.reserveShare = 0;
+        ctx.progress("synthesis", "Writing the briefing");
+        await ctx.log("info", "analyst", "Synthesis: insights, themes, opportunities and threats");
+        await ctx.heartbeat();
         const syn = await runSynthesis(ctx, b.rows[0].id).catch(async (e) => {
           failed = true;
           await ctx.error("analyst", "Synthesis stage failed", (e as Error).message);
@@ -189,11 +255,16 @@ export async function runPipeline(db: Db, req: RunRequest, deps: RunDeps = {}): 
 
       // Agent 8: Evaluator. Records findings; failures never fail the run's intelligence.
       if (settings.evaluation?.enabled) {
+        ctx.progress("evaluation", "Evaluating output");
+        await ctx.log("info", "evaluator", "Evaluating the briefing and feed");
         await runEvaluation(ctx, { briefingId: b.rows[0].id }).catch(async (e) => { await ctx.error("evaluator", "Evaluation failed", (e as Error).message); });
       }
     } catch (e) {
       fatal = (e as Error).message;
       failed = true;
+      await ctx.log("error", "run", `Run stopped: ${fatal}`);
+    } finally {
+      monitor.stop();
     }
 
     stats.aiCalls = ai.calls;
@@ -202,9 +273,14 @@ export async function runPipeline(db: Db, req: RunRequest, deps: RunDeps = {}): 
     stats.durationMs = Date.now() - started;
     const errorCount = Number((await db.query<{ n: number }>("select count(*)::int as n from agent_errors where run_id = $1", [rid])).rows[0].n);
     const finalStatus = fatal ? "failed" : failed || errorCount > 0 ? "partial" : "succeeded";
+    monitor.setProgress("done", finalStatus === "succeeded" ? "Finished" : finalStatus === "partial" ? "Finished with problems" : "Failed");
+    await monitor.flush().catch(() => undefined);
     await db.query("update agent_runs set status = $2, finished_at = now(), heartbeat_at = now(), stats = $3, est_tokens = $4, est_cost_usd = $5, error = $6 where id = $1", [
-      rid, finalStatus, JSON.stringify(stats), ai.totalTokens, ai.costUsd, fatal ?? null,
+      rid, finalStatus, JSON.stringify(stats), ai.totalTokens, round6(ai.costUsd), fatal ?? null,
     ]);
+    await ctx.log(finalStatus === "failed" ? "error" : finalStatus === "partial" ? "warn" : "info", "run", `Run ${finalStatus} in ${Math.round(stats.durationMs / 1000)}s`, {
+      errors: errorCount, aiCalls: ai.calls, aiTokens: ai.totalTokens, aiCostUsd: round6(ai.costUsd), searchCalls: monitor.searchCalls, searchCostUsd: round6(monitor.searchCostUsd),
+    });
     // Telegram highlights after a run that produced a briefing. Never affects the run's status.
     if (finalStatus !== "failed" && deps.telegram !== null) await notifyRunHighlights(db, rid, deps.telegram ?? {});
     return { status: finalStatus, runId: rid, error: fatal };

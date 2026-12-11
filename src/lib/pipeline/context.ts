@@ -78,5 +78,9 @@ export interface RunContext {
   heartbeat(): Promise<void>;
   step<T>(agent: string, step: string, fn: () => Promise<T>, meta?: { input?: unknown; subjectId?: string | null }): Promise<T>;
   error(agent: string, message: string, detail?: unknown, sourceId?: string | null): Promise<void>;
+  /** Adds a line to the run's live progress log. */
+  log(level: "info" | "warn" | "error", stage: string, message: string, data?: unknown): Promise<void>;
+  /** Updates the live progress shown in the admin view (written with the next heartbeat). */
+  progress(stage: string, label: string, done?: number, total?: number): void;
   timeLeft(): boolean;
 }
