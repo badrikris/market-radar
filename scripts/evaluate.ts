@@ -3,7 +3,7 @@
  *   npx tsx scripts/evaluate.ts [--no-ai] [--json]
  * Uses DATABASE_URL, or the embedded database in PGLITE_DIR (default .data/pglite).
  */
-import { createDb } from "@/lib/db/factory";
+import { createDb, dbOptionsFromEnv } from "@/lib/db/factory";
 import { evaluateNow, getEvalRun } from "@/lib/eval";
 import type { EvalSummary } from "@/lib/eval";
 
@@ -57,7 +57,7 @@ function report(s: EvalSummary) {
 }
 
 async function main() {
-  const db = await createDb({ url: process.env.DATABASE_URL, pgliteDir: process.env.PGLITE_DIR ?? ".data/pglite" });
+  const db = await createDb(dbOptionsFromEnv());
   try {
     const { evalRunId, summary } = await evaluateNow(db, args.has("--no-ai") ? { provider: null } : {});
     if (args.has("--json")) {

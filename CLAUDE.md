@@ -12,7 +12,7 @@ npm run typecheck      # tsc --noEmit
 npm run lint
 npm run db:migrate     # apply db/migrations/*.sql in name order
 npm run db:seed        # organisations, sources, watchlists, default settings (idempotent)
-npm run worker         # scheduler loop (SCHEDULER_MODE=worker)
+npm run worker         # scheduler loop, only needed when the schedule is enabled (off by default; Run now is the default trigger)
 npm run pipeline:run   # one manual run
 npm run user:create
 ```

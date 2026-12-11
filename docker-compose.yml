@@ -1,4 +1,6 @@
-# Local production-like stack: Postgres with pgvector, the web server and the scheduler worker.
+# Local production-like stack: Postgres with pgvector and the web server.
+# Runs are started with the Run now button. For automatic runs, enable the schedule in Settings and
+# start the worker too: docker compose --profile scheduler up -d
 # Usage:
 #   cp .env.example .env        # add API keys; DATABASE_URL below overrides the file
 #   docker compose up --build -d
@@ -43,6 +45,7 @@ services:
 
   worker:
     <<: *app
+    profiles: ["scheduler"]
     command: ["npm", "run", "worker"]
     depends_on:
       db:

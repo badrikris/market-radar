@@ -1,4 +1,5 @@
 import { AlertTriangle, KeyRound, Radar, Search } from "lucide-react";
+import { RunNowButton } from "./run-button";
 import { EmptyState } from "@/components/ui/states";
 import type { Briefing, SignalRef, ThreatView } from "@/lib/intel/queries";
 import { formatDateTime } from "@/lib/utils";
@@ -6,16 +7,18 @@ import { AiLabel, ConfidenceBadge, EvidenceBadge, Field, SectionHeader, SignalLi
 
 /** Static briefing sections (server-rendered). */
 
-export function NoBriefing({ running, nextRunAt, timezone }: { running: boolean; nextRunAt: string | null; timezone: string }) {
+export function NoBriefing({ running, nextRunAt, timezone, isAdmin }: { running: boolean; nextRunAt: string | null; timezone: string; isAdmin: boolean }) {
   return (
-    <EmptyState icon={<Radar />} title={running ? "First intelligence scan in progress" : "First intelligence scan not yet run"} className="mt-8 py-16">
+    <EmptyState icon={<Radar />} title={running ? "First intelligence scan in progress" : "No briefing yet"} className="mt-8 py-16">
       {running ? (
         <p>The agent is collecting and analysing the last 30 days of market developments. The briefing will appear here when the run finishes.</p>
       ) : (
         <p>
-          No briefing exists yet. {nextRunAt ? <>The next scheduled run is <strong>{formatDateTime(nextRunAt, timezone)} IST</strong>.</> : "Scheduled runs are disabled."} An administrator can also start a run with “Run now”.
+          Briefings are generated on demand. {isAdmin ? "Press “Run now” to scan the last 30 days and build the first briefing." : "Ask an administrator to start a run."}
+          {nextRunAt ? <> An automatic run is also scheduled for <strong>{formatDateTime(nextRunAt, timezone)} IST</strong>.</> : null}
         </p>
       )}
+      {isAdmin ? <div className="mt-4 flex justify-center"><RunNowButton running={running} /></div> : null}
     </EmptyState>
   );
 }

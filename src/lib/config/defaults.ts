@@ -113,8 +113,9 @@ export const DEFAULT_ORG_CONTEXT: OrgContext = {
 
 export const DEFAULT_SETTINGS = {
   org_context: DEFAULT_ORG_CONTEXT,
+  // Runs are button-triggered (Run now) by default. Administrators can turn on automatic runs in Settings.
   schedule: {
-    enabled: true,
+    enabled: false,
     timezone: "Asia/Kolkata",
     runs: [{ kind: "morning", time: "07:00" }, { kind: "evening", time: "18:00" }],
     initialLookbackDays: 30,

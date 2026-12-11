@@ -55,9 +55,9 @@ A process can stop during a run (deployment, crash, serverless timeout). The run
 
 ## Schedule
 
-**Settings → Agent schedule**: enable or disable, time zone, run times (default 07:00 and 18:00 Asia/Kolkata), historical scan days (default 30), grace hours, maximum attempts, run timeout.
+Runs are started with **Run now** by default; the automatic schedule is off. **Settings → Agent schedule**: enable or disable automatic runs, time zone, run times (07:00 and 18:00 Asia/Kolkata when enabled), historical scan days (default 30), grace hours, maximum attempts, run timeout.
 
-Check that exactly one trigger mechanism is active (`SCHEDULER_MODE`). Several triggers are safe (the tick is idempotent) but waste requests.
+If you enable the schedule, check that exactly one trigger mechanism is active (`SCHEDULER_MODE`). Several triggers are safe (the tick is idempotent) but waste requests.
 
 ## Sources
 

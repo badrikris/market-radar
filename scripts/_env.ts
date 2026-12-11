@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import { createDb } from "@/lib/db/factory";
+import { createDb, dbOptionsFromEnv } from "@/lib/db/factory";
 import type { Db } from "@/lib/db/types";
 
 /** Loads .env.local / .env (without overriding real environment variables). Scripts run outside Next.js. */
@@ -19,7 +19,7 @@ export function loadEnv() {
 /** Same connection rules as the web app (src/lib/db/client.ts). */
 export function openDb(opts: { migrate?: boolean } = {}): Promise<Db> {
   loadEnv();
-  return createDb({ url: process.env.DATABASE_URL, pgliteDir: process.env.PGLITE_DIR ?? ".data/pglite", migrate: opts.migrate ?? false });
+  return createDb({ ...dbOptionsFromEnv(), migrate: opts.migrate ?? false });
 }
 
 export function arg(name: string): string | undefined {
@@ -30,5 +30,5 @@ export function arg(name: string): string | undefined {
 }
 
 export function describeDb() {
-  return process.env.DATABASE_URL ? "Postgres (DATABASE_URL)" : `embedded PGlite at ${process.env.PGLITE_DIR ?? ".data/pglite"}`;
+  return dbOptionsFromEnv().url ? "Postgres (DATABASE_URL)" : `embedded PGlite at ${dbOptionsFromEnv().pgliteDir}`;
 }

@@ -14,9 +14,12 @@ async function signals(db: Awaited<ReturnType<typeof testDb>>) {
     "select id, original_headline, related_source_urls, version, thumbnail_url, evidence_strength, interpretation_source from market_signals order by discovered_at")).rows;
 }
 
+const enableSchedule = (db: Awaited<ReturnType<typeof testDb>>) => setSetting(db, "schedule", { ...DEFAULT_SETTINGS.schedule, enabled: true });
+
 describe("scheduled execution", () => {
   it("runs the 30-day initial scan first, then the due slot, idempotently", async () => {
     const db = await testDb();
+    await enableSchedule(db);
     await addFeed(db, "Publishing Feed", "https://feeds.example.org/pub.xml");
     const fetch = fakeFetch({
       "https://feeds.example.org/pub.xml": { contentType: "application/rss+xml", body: rss([
@@ -46,6 +49,7 @@ describe("scheduled execution", () => {
 
   it("retries a failed slot and recovers a stale running slot", async () => {
     const db = await testDb();
+    await enableSchedule(db);
     await db.query("insert into agent_runs(slot_key, kind, trigger, status, lookback_to) values ('initial','initial','schedule','succeeded', now())");
     await db.query("insert into agent_runs(slot_key, kind, trigger, status, heartbeat_at) values ('2026-12-11:morning','morning','schedule','running', now() - interval '2 hours')");
     const r = await schedulerTick(db, { ...deps(fakeFetch({})), now: () => NOW });

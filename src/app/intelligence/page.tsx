@@ -35,7 +35,7 @@ export default async function IntelligencePage({ searchParams }: { searchParams:
         <IntelligenceDeepLink insightId={uuidOrNull(sp.insight)} opportunityId={uuidOrNull(sp.opportunity)} currentBriefingId={b?.id ?? null} isAdmin={user.role === "admin"} />
         {!b ? (
           <>
-            <NoBriefing running={data.running} nextRunAt={data.nextRunAt} timezone={data.timezone} />
+            <NoBriefing running={data.running} nextRunAt={data.nextRunAt} timezone={data.timezone} isAdmin={user.role === "admin"} />
             {!data.ai.configured ? <ConfigRequired missing={data.ai.missing} provider={data.ai.provider} /> : null}
             {data.themes.length ? <ThemesSection themes={data.themes} /> : null}
             <CompanyWatchlist companies={data.watchlist} />

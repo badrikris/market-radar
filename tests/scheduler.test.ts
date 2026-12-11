@@ -5,7 +5,7 @@ import { acquireLock, releaseLock } from "@/lib/pipeline/runner";
 import { DEFAULT_SETTINGS, type Schedule } from "@/lib/config/defaults";
 import { setSetting } from "@/lib/repo/settings";
 
-const S: Schedule = { ...DEFAULT_SETTINGS.schedule, runs: [...DEFAULT_SETTINGS.schedule.runs] };
+const S: Schedule = { ...DEFAULT_SETTINGS.schedule, enabled: true, runs: [...DEFAULT_SETTINGS.schedule.runs] };
 const at = (iso: string) => new Date(iso);
 
 describe("time zones", () => {
@@ -52,6 +52,14 @@ describe("slots", () => {
 
   it("returns no next slot when the schedule is disabled", () => {
     expect(nextSlot(at("2026-12-11T13:00:00Z"), { ...S, enabled: false })).toBeNull();
+  });
+
+  it("is button-only by default: the tick never runs anything, not even the initial scan", async () => {
+    const db = await testDb();
+    expect(DEFAULT_SETTINGS.schedule.enabled).toBe(false);
+    const out = await schedulerTick(db, { now: () => at("2026-12-11T02:00:00Z") });
+    expect(out).toEqual({ status: "idle", reason: "schedule disabled" });
+    expect((await db.query("select 1 from agent_runs")).rows).toHaveLength(0);
   });
 
   it("a disabled schedule makes the tick idle once the initial scan has run", async () => {

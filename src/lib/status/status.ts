@@ -34,6 +34,6 @@ export async function getAppStatus(db: Db, userId: string): Promise<AppStatus> {
     unread: await unreadCount(db, userId),
     ai: { configured: aiR.configured, provider: aiR.provider, missing: aiR.missing, semanticEmbeddings: aiR.semanticEmbeddings },
     search: { configured: !!sR.search, provider: search.provider, missing: sR.missing },
-    database: process.env.DATABASE_URL ? "postgres" : "embedded",
+    database: process.env.DATABASE_URL?.trim() ? "postgres" : "embedded",
   };
 }

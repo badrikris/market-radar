@@ -68,7 +68,7 @@ The embedded PGlite database supports one process at a time. Stop `npm run dev` 
    ```
 
 5. Build and start: `npm run build && npm start`.
-6. Choose a scheduler option (below).
+6. Sign in as administrator and press **Run now** to build the first briefing. Automatic runs are optional (see Scheduling).
 7. Sign in as administrator. Check **Operations → Source health** after the first run (see Known limitations).
 
 On Supabase, migration `0002_supabase_rls.sql` enables row-level security and revokes access for the `anon` and `authenticated` roles. The application connects only from the server; the Supabase REST API exposes no data.
@@ -85,14 +85,16 @@ The stack has three services: `db` (pgvector/pgvector:pg16), `web` (`npm start`,
 
 ## Scheduling
 
-Default schedule: **07:00 and 18:00 Asia/Kolkata, every day including weekends.** Administrators can change times and time zone in Settings. The first run is a **historical scan of the previous 30 days** (`initialLookbackDays`). Later runs are incremental from the end of the previous successful window.
+**Runs are button-triggered by default.** An administrator presses **Run now** (in the header, or on the Intelligence page before the first briefing exists). The run executes inside the web server, so no worker, cron or secret is needed.
+
+Automatic runs are off by default. To turn them on, enable the schedule in **Settings → Agent schedule** (suggested times: 07:00 and 18:00 Asia/Kolkata, every day) and pick one of the trigger options below. The first run is a **historical scan of the previous 30 days** (`initialLookbackDays`). Later runs are incremental from the end of the previous successful window.
 
 Every trigger calls the same scheduler tick. The tick runs only a slot that is due (scheduled time has passed, within the grace window of 6 hours). Slot keys (for example `2026-12-11:morning`) and a database lease lock make the tick idempotent: many callers cannot start duplicate runs.
 
 | Option | When to use | Configuration |
 | --- | --- | --- |
 | A. Worker process | Docker, VMs, Render, Railway, Fly.io | `SCHEDULER_MODE=worker`; run `npm run worker` as a second process. The worker ticks every minute (`SCHEDULER_INTERVAL_MS`). It applies migrations and seeds defaults on first start. |
-| B. Vercel Cron | Vercel | `SCHEDULER_MODE=cron`; set `CRON_SECRET`. `vercel.json` calls `/api/cron` every 15 minutes. Vercel sends `Authorization: Bearer <CRON_SECRET>` automatically. Check that the function duration limit of your plan covers a run (`runTimeoutMinutes`). |
+| B. Vercel Cron | Vercel | `SCHEDULER_MODE=cron`; set `CRON_SECRET` and add `"crons": [{ "path": "/api/cron", "schedule": "*/15 * * * *" }]` to `vercel.json`. Vercel sends `Authorization: Bearer <CRON_SECRET>` automatically. Check that the function duration limit of your plan covers a run (`runTimeoutMinutes`). |
 | C. Supabase pg_cron | Any host where you prefer the database to trigger runs | `SCHEDULER_MODE=cron`; schedule `pg_net` to call `/api/cron` every 15 minutes with the bearer token. Example below. |
 | D. Embedded | One long-running Node server | `SCHEDULER_MODE=embedded`; the scheduler loop starts inside the Next.js server (`src/instrumentation.ts`). Do not use with several instances or on serverless. |
 
@@ -153,7 +155,7 @@ Seeded sources are RSS feeds from publishers, industry blogs, research infrastru
 | Web search API | `TAVILY_API_KEY` or `BRAVE_SEARCH_API_KEY` | Collection uses RSS sources only. No watchlist searches and no source discovery. The run records "web_search skipped". |
 | Postgres with pgvector (Supabase or other) | `DATABASE_URL` | Embedded PGlite is used. Suitable for development and a single process only. Not suitable for serverless or multi-instance hosting. |
 | Semantic embeddings (optional) | `OPENAI_API_KEY` or `VOYAGE_API_KEY` | Local lexical embeddings are used. Deduplication and similarity use stricter thresholds; semantic search quality is lower. |
-| Scheduler secret (cron modes) | `CRON_SECRET` | `/api/cron` rejects all calls. Use the worker or embedded mode instead. |
+| Scheduler secret (only for automatic runs via cron) | `CRON_SECRET` | `/api/cron` rejects all calls. Not needed for Run now. |
 
 The header shows the configuration state to all users without revealing any secret.
 
@@ -189,7 +191,7 @@ Tests use an in-memory PGlite database, fake fetch responses with RSS fixtures, 
 - **Local lexical embeddings are not semantic.** Configure OpenAI or Voyage embeddings for semantic similarity and search.
 - **Costs are estimates.** They use list prices per million tokens and the token counts the provider reports. Check the provider's billing for actual cost.
 - **No email delivery.** Notification preferences are stored, but no email sender is configured.
-- **Serverless hosting needs an external trigger.** On Vercel or similar, use Vercel Cron or Supabase pg_cron. The embedded scheduler needs a long-running process.
+- **Run now on serverless hosting** is limited by the platform's function duration. A first 30-day scan can take a while; on Vercel use a plan whose limit covers `runTimeoutMinutes`, or run `npm run pipeline:run` from a machine instead.
 - **robots.txt is honoured for every fetch** (feeds, article pages and metadata). Rules for the `MarketRadarBot` token win over `*`; a missing robots.txt allows fetching and a server error blocks the site for six hours. Page-level `noindex`/`noarchive` directives are also honoured (body text is not stored). `RESPECT_ROBOTS_TXT=false` exists only for testing against your own sites.
 - **Embedded PGlite is single-process.** Use Postgres when the web server and worker run at the same time.
 
