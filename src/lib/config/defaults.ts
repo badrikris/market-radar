@@ -1,0 +1,155 @@
+import { z } from "zod";
+
+/** Every setting stored in app_settings, with its schema and default. Admin-only unless noted. */
+
+export const OrgContextSchema = z.object({
+  companyName: z.string(),
+  description: z.string(),
+  expertise: z.array(z.string()),
+  products: z.array(z.object({ name: z.string(), description: z.string(), keywords: z.array(z.string()) })),
+  strategicGoals: z.array(z.string()),
+});
+export type OrgContext = z.infer<typeof OrgContextSchema>;
+
+export const ScheduleSchema = z.object({
+  enabled: z.boolean(),
+  timezone: z.string(),
+  runs: z.array(z.object({ kind: z.enum(["morning", "evening"]), time: z.string().regex(/^\d{2}:\d{2}$/) })).min(1),
+  initialLookbackDays: z.number().int().min(1).max(90),
+  graceHours: z.number().min(0).max(12),
+  maxAttempts: z.number().int().min(1).max(5),
+  runTimeoutMinutes: z.number().int().min(5).max(240),
+});
+export type Schedule = z.infer<typeof ScheduleSchema>;
+
+export const SignalWeightsSchema = z.object({
+  strategicRelevance: z.number(), businessImpact: z.number(), novelty: z.number(), evidenceStrength: z.number(), urgency: z.number(),
+});
+export const OpportunityWeightsSchema = z.object({
+  problemSignificance: z.number(), commercialPotential: z.number(), evidenceOfDemand: z.number(),
+  rightToWin: z.number(), strategicAlignment: z.number(), whyNow: z.number(),
+});
+export const RankingWeightsSchema = z.object({
+  personal: z.number(), strategic: z.number(), recency: z.number(), impact: z.number(), novelty: z.number(), reliability: z.number(),
+});
+export const FeedMixSchema = z.object({ interest: z.number(), strategic: z.number(), adjacent: z.number(), serendipity: z.number() });
+
+export const LimitsSchema = z.object({
+  maxSearchCallsPerRun: z.number().int().min(0),
+  maxDocumentsPerRun: z.number().int().min(1),
+  maxDeepResearchPerRun: z.number().int().min(0),
+  maxTokensPerRun: z.number().int().min(0),
+  maxCostUsdPerRun: z.number().min(0),
+  fetchTimeoutMs: z.number().int().min(1000),
+  perHostDelayMs: z.number().int().min(0),
+  minRelevanceForFeed: z.number().min(0).max(100),
+});
+export type Limits = z.infer<typeof LimitsSchema>;
+
+export const AiConfigSchema = z.object({
+  provider: z.enum(["anthropic", "openai", "none"]),
+  models: z.object({ classification: z.string(), summarisation: z.string(), deepResearch: z.string(), synthesis: z.string() }),
+  embeddingProvider: z.enum(["openai", "voyage", "local"]),
+  embeddingModel: z.string(),
+});
+export type AiConfig = z.infer<typeof AiConfigSchema>;
+
+export const SearchConfigSchema = z.object({
+  provider: z.enum(["tavily", "brave", "none"]),
+  queriesPerOrganisation: z.number().int().min(0).max(5),
+});
+
+export const NotificationDefaultsSchema = z.object({ emailBriefing: z.boolean() });
+
+export const DEFAULT_ORG_CONTEXT: OrgContext = {
+  companyName: "TNQ Tech",
+  description:
+    "Technology and content services company in scholarly publishing. Seeks technology-led growth, direct technology revenue and diversification, across the publishing value chain and adjacent markets.",
+  expertise: [
+    "Manuscript processing", "Copyediting and editorial workflows", "Author proofing", "Typesetting and page composition",
+    "XML processing and structured content", "Scientific graphics", "Research integrity", "Publishing workflow automation",
+    "Artificial intelligence", "Production intelligence and analytics", "Content quality assurance",
+    "Publisher-facing technology platforms", "Human-in-the-loop services", "Scholarly publishing domain expertise",
+  ],
+  // Descriptions are inferred from product names. Administrators should replace them with authoritative descriptions.
+  products: [
+    { name: "Proof Central", description: "Author and editor proofing platform (description to be confirmed by admin).", keywords: ["proofing", "proofs", "author proof", "corrections"] },
+    { name: "Page Central", description: "Typesetting and page composition (description to be confirmed by admin).", keywords: ["typesetting", "composition", "pagination", "layout", "pdf"] },
+    { name: "Edit Central", description: "Copyediting and editorial workflow (description to be confirmed by admin).", keywords: ["copyedit", "copy-edit", "language editing", "editing"] },
+    { name: "Graphics Central", description: "Scientific graphics and figure processing (description to be confirmed by admin).", keywords: ["figure", "graphics", "image", "illustration"] },
+    { name: "Publisher Central", description: "Publisher-facing production platform (description to be confirmed by admin).", keywords: ["production tracking", "publisher platform", "production workflow"] },
+    { name: "Editorial Central", description: "Editorial office and peer review workflow (description to be confirmed by admin).", keywords: ["peer review", "submission", "editorial office", "reviewer"] },
+    { name: "Integrity Central", description: "Research integrity screening (description to be confirmed by admin).", keywords: ["integrity", "paper mill", "plagiarism", "image manipulation", "retraction"] },
+    { name: "Language Central", description: "Language services (description to be confirmed by admin).", keywords: ["language", "translation", "grammar", "readability"] },
+    { name: "MLiFlow", description: "Description not provided. Admin to configure.", keywords: [] },
+    { name: "ACE", description: "Description not provided. Admin to configure.", keywords: [] },
+    { name: "Nimble", description: "Description not provided. Admin to configure.", keywords: [] },
+  ],
+  strategicGoals: ["Technology-led growth", "Direct technology revenue", "Diversification beyond existing products and services"],
+};
+
+export const DEFAULT_SETTINGS = {
+  org_context: DEFAULT_ORG_CONTEXT,
+  schedule: {
+    enabled: true,
+    timezone: "Asia/Kolkata",
+    runs: [{ kind: "morning", time: "07:00" }, { kind: "evening", time: "18:00" }],
+    initialLookbackDays: 30,
+    graceHours: 6,
+    maxAttempts: 3,
+    runTimeoutMinutes: 60,
+  } satisfies Schedule,
+  signal_weights: { strategicRelevance: 0.25, businessImpact: 0.3, novelty: 0.15, evidenceStrength: 0.2, urgency: 0.1 },
+  opportunity_weights: { problemSignificance: 0.2, commercialPotential: 0.25, evidenceOfDemand: 0.2, rightToWin: 0.15, strategicAlignment: 0.1, whyNow: 0.1 },
+  ranking_weights: { personal: 0.25, strategic: 0.25, recency: 0.15, impact: 0.15, novelty: 0.1, reliability: 0.1 },
+  feed_mix: { interest: 0.6, strategic: 0.2, adjacent: 0.15, serendipity: 0.05 },
+  limits: {
+    maxSearchCallsPerRun: 40,
+    maxDocumentsPerRun: 300,
+    maxDeepResearchPerRun: 10,
+    maxTokensPerRun: 600_000,
+    maxCostUsdPerRun: 5,
+    fetchTimeoutMs: 15_000,
+    perHostDelayMs: 1_000,
+    minRelevanceForFeed: 25,
+  } satisfies Limits,
+  ai: {
+    provider: "anthropic",
+    models: {
+      classification: "claude-haiku-5-5",
+      summarisation: "claude-haiku-5-5",
+      deepResearch: "claude-sonnet-5-5",
+      synthesis: "claude-opus-5-5",
+    },
+    embeddingProvider: "local",
+    embeddingModel: "text-embedding-3-small",
+  } satisfies AiConfig,
+  search: { provider: "tavily", queriesPerOrganisation: 1 },
+  notifications: { emailBriefing: false },
+} as const;
+
+export const SETTING_SCHEMAS = {
+  org_context: OrgContextSchema,
+  schedule: ScheduleSchema,
+  signal_weights: SignalWeightsSchema,
+  opportunity_weights: OpportunityWeightsSchema,
+  ranking_weights: RankingWeightsSchema,
+  feed_mix: FeedMixSchema,
+  limits: LimitsSchema,
+  ai: AiConfigSchema,
+  search: SearchConfigSchema,
+  notifications: NotificationDefaultsSchema,
+} as const;
+
+export type SettingKey = keyof typeof SETTING_SCHEMAS;
+export type SettingValue<K extends SettingKey> = z.infer<(typeof SETTING_SCHEMAS)[K]>;
+
+/** Indicative list prices (USD per million tokens, Dec 2026) used for cost estimates and run budgets. Override with AI_PRICE_OVERRIDES (JSON). */
+export const MODEL_PRICES: Record<string, { input: number; output: number }> = {
+  "claude-haiku-5-5": { input: 0.1, output: 0.5 },
+  "claude-sonnet-5-5": { input: 2, output: 10 },
+  "claude-opus-5-5": { input: 4, output: 20 },
+  "gpt-4.1-mini": { input: 0.4, output: 1.6 },
+  "gpt-4.1": { input: 2, output: 8 },
+  default: { input: 3, output: 15 },
+};
