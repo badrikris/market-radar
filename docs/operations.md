@@ -59,6 +59,10 @@ Runs are started with **Run now** by default; the automatic schedule is off. **S
 
 If you enable the schedule, check that exactly one trigger mechanism is active (`SCHEDULER_MODE`). Several triggers are safe (the tick is idempotent) but waste requests.
 
+## Telegram highlights
+
+Each finished run (succeeded or partial) sends its briefing's top signals to `TELEGRAM_CHAT_ID`, once per run. The outcome is an agent step `notifier / telegram` on the run: `ok` (sent), `skipped` (off, not configured, or nothing to send) or `error` (Telegram refused or was unreachable; the run's status is unchanged). To resend, use **Send latest briefing now** in Settings → Telegram highlights. Setup steps are in the README.
+
 ## Sources
 
 See [sources.md](sources.md). Summary:
@@ -88,7 +92,7 @@ To reduce cost: use a smaller synthesis model, reduce `maxDeepResearchPerRun`, s
 
 ## Rotating keys and secrets
 
-1. Create the new key with the provider (Anthropic, OpenAI, Voyage, Tavily, Brave).
+1. Create the new key with the provider (Anthropic, OpenAI, Voyage, Tavily, Brave). For Telegram, send `/revoke` to @BotFather to get a new bot token.
 2. Update the environment variable on every process that uses it: web, worker, and any cron host.
 3. Restart or redeploy those processes. The application reads keys at start and per run.
 4. Check the header status and the next run's steps.

@@ -57,6 +57,8 @@ The embedded PGlite database supports one process at a time. Stop `npm run dev` 
 
 ## Production setup
 
+For a free setup on Vercel, Supabase and GitHub Actions, follow [docs/deploy-free.md](docs/deploy-free.md).
+
 1. Create a Postgres 15+ database with pgvector. On Supabase: **Database → Extensions → enable `vector`** (the first migration also runs `create extension if not exists vector`).
 2. Set `DATABASE_URL` to the server-side connection string. On serverless hosts use the Supabase pooler and a small `DATABASE_POOL_MAX` (2–5).
 3. Set the other environment variables from [.env.example](.env.example). Keep secrets in the host's environment settings only.
@@ -94,9 +96,21 @@ Every trigger calls the same scheduler tick. The tick runs only a slot that is d
 | Option | When to use | Configuration |
 | --- | --- | --- |
 | A. Worker process | Docker, VMs, Render, Railway, Fly.io | `SCHEDULER_MODE=worker`; run `npm run worker` as a second process. The worker ticks every minute (`SCHEDULER_INTERVAL_MS`). It applies migrations and seeds defaults on first start. |
-| B. Vercel Cron | Vercel | `SCHEDULER_MODE=cron`; set `CRON_SECRET` and add `"crons": [{ "path": "/api/cron", "schedule": "*/15 * * * *" }]` to `vercel.json`. Vercel sends `Authorization: Bearer <CRON_SECRET>` automatically. Check that the function duration limit of your plan covers a run (`runTimeoutMinutes`). |
+| B. Vercel Cron | Vercel | `SCHEDULER_MODE=cron`; set `CRON_SECRET` and add `"crons": [{ "path": "/api/cron", "schedule": "*/15 * * * *" }]` to `vercel.json`. Vercel sends `Authorization: Bearer <CRON_SECRET>` automatically. Needs Vercel Pro: Hobby allows only one cron call a day (±59 minutes) and stops functions after 300 seconds, which is shorter than a run. On Hobby, use option E. |
 | C. Supabase pg_cron | Any host where you prefer the database to trigger runs | `SCHEDULER_MODE=cron`; schedule `pg_net` to call `/api/cron` every 15 minutes with the bearer token. Example below. |
 | D. Embedded | One long-running Node server | `SCHEDULER_MODE=embedded`; the scheduler loop starts inside the Next.js server (`src/instrumentation.ts`). Do not use with several instances or on serverless. |
+| E. GitHub Actions (free) | Vercel Hobby, or any host without a long-running process | `.github/workflows/scheduled-runs.yml` runs `npm run scheduler:tick` on a GitHub runner at 07:00 and 18:00 IST, with a catch-up tick 45 minutes after each. The run happens on the runner (up to 6 hours), not in a web function. Set `SCHEDULER_MODE=cron` on the web host and add the repository secrets listed below. |
+
+### GitHub Actions setup (option E)
+
+1. In the GitHub repository, open **Settings → Secrets and variables → Actions** and add these repository secrets:
+   - `DATABASE_URL`: the Supabase **Session pooler** connection string (Project → Connect). GitHub runners have no IPv6, so the direct `db.<ref>.supabase.co` host does not work.
+   - `ANTHROPIC_API_KEY` or `OPENAI_API_KEY`, matching the provider in **Settings → AI**.
+   - Optional, only if you use them in the app: `TAVILY_API_KEY`, `BRAVE_SEARCH_API_KEY`, `VOYAGE_API_KEY`, `OPENAI_BASE_URL`, `AI_PRICE_OVERRIDES`, `FETCH_USER_AGENT`, and for Telegram highlights `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`, `APP_BASE_URL`.
+2. In the app, turn on **Settings → Agent schedule** (07:00 and 18:00, Asia/Kolkata).
+3. On the **Actions** tab, open **Scheduled runs** and press **Run workflow** once to check the setup. The log ends with the tick result, for example `{"status":"idle","reason":"no slot due"}` outside the run times.
+
+The workflow file holds the times in UTC (`30 1 * * *` is 07:00 IST, `30 12 * * *` is 18:00 IST). If you change the times in Settings, change the cron lines too. GitHub may start a scheduled workflow late when it is busy; the catch-up tick and the 6-hour grace window cover that. GitHub pauses scheduled workflows in a public repository after 60 days without commits and emails the owner; re-enable it from the Actions tab.
 
 Supabase pg_cron example (enable the `pg_cron` and `pg_net` extensions first; store the secret in Supabase Vault in production):
 
@@ -143,6 +157,16 @@ All vectors have 1024 dimensions. If you change the embedding provider, existing
 
 Select **Tavily** (`TAVILY_API_KEY`) or **Brave Search** (`BRAVE_SEARCH_API_KEY`) in Settings. The Scout uses search only for watchlist organisations, within `maxSearchCallsPerRun`. Hosts that appear repeatedly in results are proposed as discovered sources, inactive until an administrator approves them.
 
+### Telegram highlights
+
+After each run (Run now or scheduled), the top 5–10 signals of the new briefing can be sent to one Telegram chat: headline, why it matters (labelled when it is AI interpretation) and a link to the source. Only stored, source-linked signals are sent; a quiet run sends nothing unless you turn on the "no new developments" note. Delivery failures are recorded as a `notifier` step and never change the run's status.
+
+1. In Telegram, open **@BotFather**, send `/newbot`, and follow the prompts. BotFather replies with a token.
+2. Open your new bot and send it any message (for example `/start`). A bot cannot message you first.
+3. Find your chat id: open `https://api.telegram.org/bot<token>/getUpdates` in a browser and read `result[0].message.chat.id` (a number; group ids start with `-`).
+4. Set `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` wherever runs execute: the web app's environment (Vercel or `.env.local`) for Run now and **Send test message**, and the GitHub Actions repository secrets when runs go through GitHub Actions. Optionally set `APP_BASE_URL` to add an "Open the full briefing" link. Restart or redeploy after changing them.
+5. In **Settings → Telegram highlights**, press **Send test message**. Change the number of highlights or turn delivery off there.
+
 ## Sources
 
 Seeded sources are RSS feeds from publishers, industry blogs, research infrastructure, technology companies and community sites. Administrators manage them in **Settings → Sources & RSS feeds**: add, deactivate, change reliability, approve discovered sources. See [docs/sources.md](docs/sources.md).
@@ -156,6 +180,7 @@ Seeded sources are RSS feeds from publishers, industry blogs, research infrastru
 | Postgres with pgvector (Supabase or other) | `DATABASE_URL` | Embedded PGlite is used. Suitable for development and a single process only. Not suitable for serverless or multi-instance hosting. |
 | Semantic embeddings (optional) | `OPENAI_API_KEY` or `VOYAGE_API_KEY` | Local lexical embeddings are used. Deduplication and similarity use stricter thresholds; semantic search quality is lower. |
 | Scheduler secret (only for automatic runs via cron) | `CRON_SECRET` | `/api/cron` rejects all calls. Not needed for Run now. |
+| Telegram highlights (optional) | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` | No Telegram messages. Settings → Telegram highlights shows "not configured" with the missing names. |
 
 The header shows the configuration state to all users without revealing any secret.
 
@@ -191,7 +216,7 @@ Tests use an in-memory PGlite database, fake fetch responses with RSS fixtures, 
 - **Local lexical embeddings are not semantic.** Configure OpenAI or Voyage embeddings for semantic similarity and search.
 - **Costs are estimates.** They use list prices per million tokens and the token counts the provider reports. Check the provider's billing for actual cost.
 - **No email delivery.** Notification preferences are stored, but no email sender is configured.
-- **Run now on serverless hosting** is limited by the platform's function duration. A first 30-day scan can take a while; on Vercel use a plan whose limit covers `runTimeoutMinutes`, or run `npm run pipeline:run` from a machine instead.
+- **Run now on serverless hosting** is limited by the platform's function duration (Vercel Hobby: 300 seconds). Set `PIPELINE_RUNNER=github` so Run now starts the run on GitHub Actions instead (see [docs/deploy-free.md](docs/deploy-free.md)), or run `npm run pipeline:run` from a machine.
 - **robots.txt is honoured for every fetch** (feeds, article pages and metadata). Rules for the `MarketRadarBot` token win over `*`; a missing robots.txt allows fetching and a server error blocks the site for six hours. Page-level `noindex`/`noarchive` directives are also honoured (body text is not stored). `RESPECT_ROBOTS_TXT=false` exists only for testing against your own sites.
 - **Embedded PGlite is single-process.** Use Postgres when the web server and worker run at the same time.
 

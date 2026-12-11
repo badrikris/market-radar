@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
-import { AlertTriangle, CalendarClock, Info, Plus, Scale, Trash2 } from "lucide-react";
+import { AlertTriangle, CalendarClock, Info, Plus, Scale, Send, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input, Select, Switch, Textarea } from "@/components/ui/fields";
@@ -257,6 +257,68 @@ export function SearchTab() {
           </Section>
           <Section title="Runtime configuration"><EnvList vars={s.view.env.runtime} /></Section>
           <SaveBar dirty={s.dirty} saving={s.saving} onSave={s.save} onReset={s.reset} note={s.dirty ? undefined : <UpdatedNote updated={s.updated} />} />
+        </div>
+      ) : null}
+    </Gate>
+  );
+}
+
+// ───────────────────────── Telegram ─────────────────────────
+
+export function TelegramTab() {
+  const s = useSetting("telegram");
+  const d = s.draft;
+  const [busy, setBusy] = useState<"test" | "latest" | null>(null);
+  const status = s.view?.telegramStatus;
+  const send = async (kind: "test" | "latest") => {
+    setBusy(kind);
+    try {
+      const r = await api<{ highlights?: number }>(kind === "test" ? "/api/admin/telegram/test" : "/api/admin/telegram/send-latest", { method: "POST" });
+      toast.success(kind === "test" ? "Test message sent" : `Sent ${r.highlights ?? 0} highlights`);
+    } catch (e) {
+      toast.error((e as Error).message);
+    } finally {
+      setBusy(null);
+    }
+  };
+  return (
+    <Gate error={s.error} reload={s.reload} ready={!!d && !!s.view}>
+      {d && s.view ? (
+        <div className="space-y-6">
+          {status && !status.configured ? (
+            <div className="flex max-w-2xl items-start gap-2 rounded-md border border-amber-300 bg-amber-50/60 px-3 py-2.5 text-sm dark:border-amber-500/30 dark:bg-amber-500/5">
+              <AlertTriangle className="mt-0.5 size-4 shrink-0 text-amber-600" />
+              <span>Telegram is not configured — missing <code className="font-mono text-xs">{status.missing.join(", ")}</code>. Highlights are not sent until both are set.</span>
+            </div>
+          ) : null}
+          <Section title="Telegram highlights" description="After each run, the top signals of the new briefing are sent to one Telegram chat: headline, why it matters and a link to the source. Only stored, source-linked signals are sent. If a run finds fewer, fewer are sent.">
+            <div className="mb-4 flex items-center gap-3">
+              <Switch id="tg-en" checked={d.enabled} onCheckedChange={(enabled) => s.setDraft({ ...d, enabled })} label="Send highlights after each run" />
+              <label htmlFor="tg-en" className="text-sm font-medium">Send highlights after each run</label>
+            </div>
+            <div className="grid max-w-2xl gap-4 sm:grid-cols-2">
+              <Field label="Highlights per briefing" htmlFor="tg-max" hint="At most this many (5–10).">
+                <Input id="tg-max" type="number" min={5} max={10} value={d.maxHighlights} onChange={(e) => s.setDraft({ ...d, maxHighlights: Number(e.target.value) })} />
+              </Field>
+              <Field label="Runs with no highlights" htmlFor="tg-empty">
+                <div className="flex items-center gap-2">
+                  <Switch id="tg-empty" checked={d.sendWhenEmpty} onCheckedChange={(sendWhenEmpty) => s.setDraft({ ...d, sendWhenEmpty })} label="Send a no-developments note" />
+                  <span className="text-sm text-muted">Send a short &quot;no new developments&quot; note</span>
+                </div>
+              </Field>
+            </div>
+            <div className="mt-5 flex flex-wrap gap-2">
+              <Button size="sm" variant="outline" disabled={!status?.configured || busy !== null} onClick={() => void send("test")}><Send /> {busy === "test" ? "Sending…" : "Send test message"}</Button>
+              <Button size="sm" variant="outline" disabled={!status?.configured || busy !== null} onClick={() => void send("latest")}><Send /> {busy === "latest" ? "Sending…" : "Send latest briefing now"}</Button>
+            </div>
+          </Section>
+          <Section title="Bot credentials" description={<>Create a bot with @BotFather, send it a message, then set <code className="font-mono text-xs">TELEGRAM_BOT_TOKEN</code> and <code className="font-mono text-xs">TELEGRAM_CHAT_ID</code> as server environment variables and restart the app. The token is never stored in the database or shown here; only whether each variable is present.</>}>
+            <EnvList vars={s.view.env.telegram} relevant={["TELEGRAM_BOT_TOKEN", "TELEGRAM_CHAT_ID"]} />
+          </Section>
+          <SaveBar dirty={s.dirty} saving={s.saving} onSave={() => {
+            if (!(d.maxHighlights >= 5 && d.maxHighlights <= 10)) return void toast.error("Highlights per briefing must be between 5 and 10");
+            void s.save();
+          }} onReset={s.reset} note={s.dirty ? undefined : <UpdatedNote updated={s.updated} />} />
         </div>
       ) : null}
     </Gate>

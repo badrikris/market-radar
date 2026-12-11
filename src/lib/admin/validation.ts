@@ -170,7 +170,7 @@ export interface EnvVarStatus {
 }
 
 /** Environment variables the administrator may need. Returns presence only, never values. */
-export const ENV_VARS: { name: string; group: "ai" | "search" | "runtime"; purpose: string }[] = [
+export const ENV_VARS: { name: string; group: "ai" | "search" | "runtime" | "telegram"; purpose: string }[] = [
   { name: "ANTHROPIC_API_KEY", group: "ai", purpose: "Anthropic models (provider = anthropic)" },
   { name: "OPENAI_API_KEY", group: "ai", purpose: "OpenAI models or OpenAI embeddings" },
   { name: "OPENAI_BASE_URL", group: "ai", purpose: "Optional OpenAI-compatible endpoint" },
@@ -181,10 +181,16 @@ export const ENV_VARS: { name: string; group: "ai" | "search" | "runtime"; purpo
   { name: "DATABASE_URL", group: "runtime", purpose: "Postgres connection (embedded database when absent)" },
   { name: "CRON_SECRET", group: "runtime", purpose: "Bearer secret for /api/cron" },
   { name: "SCHEDULER_MODE", group: "runtime", purpose: "embedded | worker | cron" },
+  { name: "PIPELINE_RUNNER", group: "runtime", purpose: "Where Run now runs: inline (default) | github" },
+  { name: "GITHUB_DISPATCH_TOKEN", group: "runtime", purpose: "Token that starts the GitHub Actions pipeline run (PIPELINE_RUNNER=github)" },
+  { name: "GITHUB_REPOSITORY", group: "runtime", purpose: "owner/name of the repository with the pipeline workflow" },
   { name: "ALLOWED_EMAIL_DOMAINS", group: "runtime", purpose: "Restrict registration to these domains" },
   { name: "ADMIN_EMAILS", group: "runtime", purpose: "Accounts that become administrators" },
+  { name: "TELEGRAM_BOT_TOKEN", group: "telegram", purpose: "Bot token from @BotFather" },
+  { name: "TELEGRAM_CHAT_ID", group: "telegram", purpose: "Chat that receives highlights" },
+  { name: "APP_BASE_URL", group: "telegram", purpose: "Optional public app URL, for the briefing link" },
 ];
 
-export function envPresence(group: "ai" | "search" | "runtime", env: NodeJS.ProcessEnv = process.env): EnvVarStatus[] {
+export function envPresence(group: "ai" | "search" | "runtime" | "telegram", env: NodeJS.ProcessEnv = process.env): EnvVarStatus[] {
   return ENV_VARS.filter((v) => v.group === group).map((v) => ({ name: v.name, present: !!env[v.name]?.trim(), purpose: v.purpose }));
 }
