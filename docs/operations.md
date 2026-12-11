@@ -88,6 +88,18 @@ See [sources.md](sources.md). Summary:
 
 Two runs a day at the default limits cost at most about USD 10 per day in AI usage. Typical runs cost much less, because most items are filtered or deduplicated before any AI call. Cost figures are estimates from list prices. Compare with the provider's billing each month and set `AI_PRICE_OVERRIDES` if prices change.
 
+### Billing & runs view
+
+Administrators open it from the profile menu (**Billing & runs**) or by clicking the run status in the header. It shows:
+
+- **The current run, live.** Stage, items processed, last heartbeat, cost so far, errors, a link to the GitHub Actions run, and a log that updates every 4 seconds. The pipeline writes a heartbeat every 20 seconds, so a heartbeat older than 3 minutes means the run is probably stuck or its process stopped. After 15 minutes without a heartbeat the run is marked failed and can be started again.
+- **Cost per run**, with AI calls, tokens, AI cost, search calls and search cost. Expand a run to see cost by model, by stage and by agent.
+- **Today, this month and the last 30 days**, plus daily and monthly totals, against the per-run limits and the monthly budget.
+
+Every AI call is recorded in `agent_usage` with the token counts from the provider's response (including cache tokens, and calls that failed after being billed). Every web search call is recorded with the price per call set in **Settings → Cost & limits → Billing** (Tavily USD 0.008, Brave USD 0.005 by default). Progress lines go to `agent_events`. All figures are estimates; free monthly credits are not deducted and embedding calls are not included.
+
+The optional **monthly budget** covers AI and search together. When this month's spend reaches it, runs still collect sources but skip AI stages.
+
 To reduce cost: use a smaller synthesis model, reduce `maxDeepResearchPerRun`, set `queriesPerOrganisation` to 0, or remove watchlist organisations with low strategic importance.
 
 ## Rotating keys and secrets

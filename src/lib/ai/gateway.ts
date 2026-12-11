@@ -1,8 +1,8 @@
-import { MODEL_PRICES, type AiConfig, type Limits } from "@/lib/config/defaults";
+import { MODEL_PRICES, type AiConfig, type Limits, type ModelPrice } from "@/lib/config/defaults";
 import { AnthropicProvider } from "./anthropic";
 import { OpenAiProvider } from "./openai";
 import { LocalEmbedder, OpenAiEmbedder, VoyageEmbedder } from "./embeddings";
-import { AiNotConfiguredError, BudgetExceededError, type AiProvider, type Embedder, type StructuredRequest, type StructuredResult } from "./types";
+import { AiNotConfiguredError, BudgetExceededError, usageOf, type AiProvider, type Embedder, type ModelTask, type StructuredRequest, type StructuredResult, type Usage } from "./types";
 
 export interface AiStatus {
   provider: AiConfig["provider"];
@@ -12,17 +12,35 @@ export interface AiStatus {
   semanticEmbeddings: boolean;
 }
 
-function prices(): typeof MODEL_PRICES {
+export function priceTable(env: NodeJS.ProcessEnv = process.env): Record<string, ModelPrice> {
   try {
-    return { ...MODEL_PRICES, ...(process.env.AI_PRICE_OVERRIDES ? JSON.parse(process.env.AI_PRICE_OVERRIDES) : {}) };
+    return { ...MODEL_PRICES, ...(env.AI_PRICE_OVERRIDES ? JSON.parse(env.AI_PRICE_OVERRIDES) : {}) };
   } catch {
     return MODEL_PRICES;
   }
 }
 
-export function estimateCost(model: string, inputTokens: number, outputTokens: number) {
-  const p = prices()[model] ?? prices().default;
-  return (inputTokens * p.input + outputTokens * p.output) / 1_000_000;
+export function priceFor(model: string, table = priceTable()): ModelPrice & { known: boolean } {
+  const p = table[model];
+  return p ? { ...p, known: true } : { ...(table.default ?? MODEL_PRICES.default), known: false };
+}
+
+/** Estimated USD for one call from provider-reported token counts and the price table. */
+export function estimateCost(model: string, inputTokens: number, outputTokens: number, cache: { read?: number; write?: number } = {}) {
+  const p = priceFor(model);
+  const cacheRead = p.cacheRead ?? p.input * 0.1;
+  const cacheWrite = p.cacheWrite ?? p.input * 1.25;
+  return (inputTokens * p.input + outputTokens * p.output + (cache.read ?? 0) * cacheRead + (cache.write ?? 0) * cacheWrite) / 1_000_000;
+}
+
+/** One metered AI call, passed to the gateway's usage recorder. */
+export interface AiUsageRecord {
+  task: ModelTask;
+  model: string;
+  label: string;
+  usage: Usage;
+  costUsd: number;
+  ok: boolean;
 }
 
 /** Resolves provider + embedder from settings and environment. Secrets only come from env, never from the database or the browser. */
@@ -58,6 +76,9 @@ export class AiGateway {
   costUsd = 0;
   calls = 0;
 
+  /** Called after every billed call, including ones that failed after the provider charged for them. */
+  onUsage?: (r: AiUsageRecord) => Promise<void> | void;
+
   constructor(
     readonly provider: AiProvider | null,
     private config: AiConfig,
@@ -72,6 +93,10 @@ export class AiGateway {
     return this.inputTokens + this.outputTokens;
   }
 
+  get costLimitUsd() {
+    return this.limits.maxCostUsdPerRun;
+  }
+
   canSpend(estimatedTokens = 4000): boolean {
     return (
       this.available &&
@@ -84,11 +109,29 @@ export class AiGateway {
     if (!this.provider) throw new AiNotConfiguredError();
     if (!this.canSpend()) throw new BudgetExceededError(`Run AI budget reached (${this.totalTokens} tokens, $${this.costUsd.toFixed(2)})`);
     const model = this.config.models[req.task];
-    const r = await this.provider.generate(req, model);
-    this.calls++;
-    this.inputTokens += r.usage.inputTokens;
-    this.outputTokens += r.usage.outputTokens;
-    this.costUsd += estimateCost(model, r.usage.inputTokens, r.usage.outputTokens);
+    let r: StructuredResult<T>;
+    try {
+      r = await this.provider.generate(req, model);
+    } catch (e) {
+      const usage = usageOf(e);
+      if (usage) await this.account(req, model, usage, false);
+      throw e;
+    }
+    await this.account(req, model, r.usage, true);
     return r;
+  }
+
+  private async account(req: StructuredRequest<unknown>, model: string, usage: Usage, ok: boolean) {
+    this.calls++;
+    this.inputTokens += usage.inputTokens + (usage.cacheReadTokens ?? 0) + (usage.cacheWriteTokens ?? 0);
+    this.outputTokens += usage.outputTokens;
+    const costUsd = estimateCost(model, usage.inputTokens, usage.outputTokens, { read: usage.cacheReadTokens, write: usage.cacheWriteTokens });
+    this.costUsd += costUsd;
+    try {
+      await this.onUsage?.({ task: req.task, model, label: req.label, usage, costUsd, ok });
+    } catch (e) {
+      // Usage logging never fails the call.
+      console.error("[ai] usage record failed:", (e as Error).message);
+    }
   }
 }

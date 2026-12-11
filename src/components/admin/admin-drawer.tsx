@@ -8,10 +8,11 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/states";
 import { EvalsPanel } from "@/components/admin/evals-panel";
+import { BillingPanel } from "@/components/admin/billing-panel";
 import { api, ErrorBlock, LoadingBlock, useResource } from "@/components/settings/shared";
 import { cn, formatDateTime, humanise, timeAgo } from "@/lib/utils";
 
-/** Operations drawer for administrators: run history and detail, source health, evaluations. */
+/** Operations drawer for administrators: billing and live run log, run history and detail, source health, evaluations. */
 
 interface RunStats {
   sourcesAccessed?: number; sourcesFailed?: number; articlesProcessed?: number; articlesSeen?: number; duplicateArticles?: number;
@@ -43,18 +44,21 @@ function duration(r: Pick<RunRow, "started_at" | "finished_at" | "stats">) {
 const usd = (n: number | undefined | null) => (n == null ? "—" : `$${Number(n).toFixed(Number(n) < 1 ? 4 : 2)}`);
 const num = (n: number | undefined | null) => (n == null ? "—" : Number(n).toLocaleString("en-GB"));
 
-export function AdminDrawer({ open, onOpenChange }: { open: boolean; onOpenChange: (v: boolean) => void }) {
-  const [tab, setTab] = useState("runs");
+export type AdminTab = "billing" | "runs" | "sources" | "evals";
+
+export function AdminDrawer({ open, onOpenChange, tab, onTabChange }: { open: boolean; onOpenChange: (v: boolean) => void; tab: AdminTab; onTabChange: (t: AdminTab) => void }) {
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent title="Operations" description="Agent runs, source health and evaluation results." wide className="sm:max-w-5xl">
+      <SheetContent title="Operations" description="Run cost and live progress, run history, source health and evaluation results." wide className="sm:max-w-5xl">
         {open ? (
-          <Tabs value={tab} onValueChange={setTab}>
+          <Tabs value={tab} onValueChange={(v) => onTabChange(v as AdminTab)}>
             <TabsList className="mb-4">
-              <TabsTrigger value="runs">Runs</TabsTrigger>
+              <TabsTrigger value="billing">Billing &amp; runs</TabsTrigger>
+              <TabsTrigger value="runs">Run history</TabsTrigger>
               <TabsTrigger value="sources">Source health</TabsTrigger>
               <TabsTrigger value="evals">Evaluations</TabsTrigger>
             </TabsList>
+            <TabsContent value="billing" className="outline-none"><BillingPanel /></TabsContent>
             <TabsContent value="runs" className="outline-none"><RunsPanel /></TabsContent>
             <TabsContent value="sources" className="outline-none"><SourceHealthPanel /></TabsContent>
             <TabsContent value="evals" className="outline-none"><EvalsPanel /></TabsContent>

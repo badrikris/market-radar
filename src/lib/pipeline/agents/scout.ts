@@ -51,8 +51,9 @@ export async function runScout(ctx: RunContext): Promise<RawItem[]> {
   };
 
   await ctx.step("scout", "rss_collection", async () => {
-    for (const s of sources) {
+    for (const [n, s] of sources.entries()) {
       if (!ctx.timeLeft()) break;
+      ctx.progress("scout", `RSS feeds: ${s.name}`, n, sources.length);
       // Incremental collection: conditional GET unless this is the historical scan.
       const res = await ctx.fetch(s.url, {
         timeoutMs: settings.limits.fetchTimeoutMs,
@@ -94,8 +95,9 @@ export async function runScout(ctx: RunContext): Promise<RawItem[]> {
       const days = Math.max(1, Math.ceil((ctx.now.getTime() - ctx.lookbackFrom.getTime()) / 86_400_000));
       const sourceHosts = new Set((await db.query<{ url: string; homepage: string | null }>("select url, homepage from sources")).rows.flatMap((r) => [hostOf(r.url), hostOf(r.homepage ?? "")]));
       const discoveredHosts = new Map<string, number>();
-      for (const o of orgs) {
+      for (const [n, o] of orgs.entries()) {
         if (ctx.stats.searchCalls >= settings.limits.maxSearchCallsPerRun || !ctx.timeLeft()) break;
+        ctx.progress("scout", `Web search: ${o.name}`, n, Math.min(orgs.length, settings.limits.maxSearchCallsPerRun));
         ctx.stats.searchCalls++;
         try {
           const results = await ctx.search!.search(`"${o.name}" (announces OR launches OR acquires OR partnership OR AI OR publishing)`, { days, maxResults: 6 });

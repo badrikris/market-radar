@@ -1,6 +1,6 @@
 import OpenAI from "openai";
 import { z } from "zod";
-import type { AiProvider, StructuredRequest, StructuredResult } from "./types";
+import { withUsage, type AiProvider, type StructuredRequest, type StructuredResult } from "./types";
 
 /** OpenAI (or any OpenAI-compatible endpoint via OPENAI_BASE_URL). Uses JSON mode plus Zod validation with one repair attempt. */
 export class OpenAiProvider implements AiProvider {
@@ -33,7 +33,7 @@ export class OpenAiProvider implements AiProvider {
         const data = req.schema.parse(JSON.parse(text));
         return { data, model, usage };
       } catch (e) {
-        if (attempt === 1) throw new Error(`Invalid structured output for ${req.label}: ${(e as Error).message.slice(0, 400)}`);
+        if (attempt === 1) throw withUsage(new Error(`Invalid structured output for ${req.label}: ${(e as Error).message.slice(0, 400)}`), usage);
         messages.push({ role: "assistant", content: text });
         messages.push({ role: "user", content: `That output failed validation: ${(e as Error).message.slice(0, 800)}. Return corrected JSON only.` });
       }

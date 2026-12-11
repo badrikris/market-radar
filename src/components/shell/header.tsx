@@ -2,14 +2,14 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
-import { Activity, AlertTriangle, CheckCircle2, Loader2, LogOut, Moon, Play, Search, Settings, Sun, User } from "lucide-react";
+import { Activity, AlertTriangle, CheckCircle2, Loader2, LogOut, Moon, Play, Receipt, Search, Settings, Sun, User } from "lucide-react";
 import { toast } from "sonner";
 import { Logo } from "./logo";
 import { Button } from "@/components/ui/button";
 import { Dropdown, DropdownContent, DropdownItem, DropdownLabel, DropdownSeparator, DropdownTrigger } from "@/components/ui/dropdown";
 import { Tip } from "@/components/ui/tooltip";
 import { SettingsDrawer } from "@/components/settings/settings-drawer";
-import { AdminDrawer } from "@/components/admin/admin-drawer";
+import { AdminDrawer, type AdminTab } from "@/components/admin/admin-drawer";
 import type { AppStatus } from "@/lib/status/status";
 import { cn, formatDateTime, timeAgo } from "@/lib/utils";
 
@@ -22,6 +22,11 @@ export function Header({ user, initialStatus }: { user: HeaderUser; initialStatu
   const [q, setQ] = useState("");
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [adminOpen, setAdminOpen] = useState(false);
+  const [adminTab, setAdminTab] = useState<AdminTab>("billing");
+  const openAdmin = useCallback((t: AdminTab) => {
+    setAdminTab(t);
+    setAdminOpen(true);
+  }, []);
   const [starting, setStarting] = useState(false);
 
   const refresh = useCallback(async () => {
@@ -31,7 +36,12 @@ export function Header({ user, initialStatus }: { user: HeaderUser; initialStatu
 
   useEffect(() => {
     const t = setInterval(refresh, status.current ? 10_000 : 60_000);
-    const onOpen = (e: Event) => ((e as CustomEvent).detail === "admin" ? setAdminOpen(true) : setSettingsOpen(true));
+    const onOpen = (e: Event) => {
+      const d = (e as CustomEvent).detail;
+      if (d === "admin") openAdmin("runs");
+      else if (d === "billing") openAdmin("billing");
+      else setSettingsOpen(true);
+    };
     window.addEventListener("mr:open", onOpen);
     window.addEventListener("mr:refresh-status", refresh);
     return () => {
@@ -39,7 +49,7 @@ export function Header({ user, initialStatus }: { user: HeaderUser; initialStatu
       window.removeEventListener("mr:open", onOpen);
       window.removeEventListener("mr:refresh-status", refresh);
     };
-  }, [refresh, status.current]);
+  }, [refresh, status.current, openAdmin]);
 
   async function runNow() {
     setStarting(true);
@@ -85,7 +95,7 @@ export function Header({ user, initialStatus }: { user: HeaderUser; initialStatu
           </label>
         </form>
         <Tip label={runState === "running" ? "Agent is running" : status.lastSuccessAt ? `Last successful run ${formatDateTime(status.lastSuccessAt, status.timezone)} IST` : "No successful run yet"}>
-          <button onClick={() => user.role === "admin" && setAdminOpen(true)} className="ml-auto hidden items-center gap-1.5 rounded-md px-2 py-1 text-xs text-muted hover:bg-surface-2 sm:flex lg:ml-0">
+          <button onClick={() => user.role === "admin" && openAdmin("billing")} className="ml-auto hidden items-center gap-1.5 rounded-md px-2 py-1 text-xs text-muted hover:bg-surface-2 sm:flex lg:ml-0">
             {runState === "running" ? <Loader2 className="size-3.5 animate-spin text-brand" /> : runState === "error" ? <AlertTriangle className="size-3.5 text-red-600" /> : runState === "partial" ? <AlertTriangle className="size-3.5 text-amber-600" /> : runState === "ok" ? <CheckCircle2 className="size-3.5 text-emerald-600" /> : <Activity className="size-3.5" />}
             <span>{runState === "running" ? "Agent running…" : status.lastSuccessAt ? `Updated ${timeAgo(status.lastSuccessAt)}` : "Not yet run"}</span>
           </button>
@@ -108,7 +118,8 @@ export function Header({ user, initialStatus }: { user: HeaderUser; initialStatu
             <DropdownLabel>{user.name || user.email}<br />{user.email}{user.role === "admin" ? " · Administrator" : ""}</DropdownLabel>
             <DropdownSeparator />
             <DropdownItem onSelect={() => setSettingsOpen(true)}><Settings /> Settings</DropdownItem>
-            {user.role === "admin" ? <DropdownItem onSelect={() => setAdminOpen(true)}><Activity /> Operations</DropdownItem> : null}
+            {user.role === "admin" ? <DropdownItem onSelect={() => openAdmin("billing")}><Receipt /> Billing &amp; runs</DropdownItem> : null}
+            {user.role === "admin" ? <DropdownItem onSelect={() => openAdmin("runs")}><Activity /> Operations</DropdownItem> : null}
             <DropdownItem
               onSelect={() => {
                 const dark = document.documentElement.classList.toggle("dark");
@@ -138,12 +149,12 @@ export function Header({ user, initialStatus }: { user: HeaderUser; initialStatu
         ))}
       </nav>
       <SettingsDrawer open={settingsOpen} onOpenChange={setSettingsOpen} isAdmin={user.role === "admin"} />
-      {user.role === "admin" ? <AdminDrawer open={adminOpen} onOpenChange={setAdminOpen} /> : null}
+      {user.role === "admin" ? <AdminDrawer open={adminOpen} onOpenChange={setAdminOpen} tab={adminTab} onTabChange={setAdminTab} /> : null}
     </header>
   );
 }
 
-/** Opens the settings drawer (or admin drawer) from anywhere: window.dispatchEvent(new CustomEvent("mr:open", { detail: "settings" })). */
-export function openDrawer(which: "settings" | "admin") {
+/** Opens the settings drawer, the admin drawer or its Billing & runs tab from anywhere. */
+export function openDrawer(which: "settings" | "admin" | "billing") {
   window.dispatchEvent(new CustomEvent("mr:open", { detail: which }));
 }

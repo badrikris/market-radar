@@ -12,9 +12,12 @@ export interface StructuredRequest<T> {
   label: string;
 }
 
+/** Token counts as reported by the provider's response. */
 export interface Usage {
   inputTokens: number;
   outputTokens: number;
+  cacheReadTokens?: number;
+  cacheWriteTokens?: number;
 }
 
 export interface StructuredResult<T> {
@@ -53,4 +56,15 @@ export class AiRefusalError extends Error {
     super(message);
     this.name = "AiRefusalError";
   }
+}
+
+/** Attaches the provider-reported usage to an error thrown after a billed call (refusal, truncation, schema failure). */
+export function withUsage(e: unknown, usage: Usage): unknown {
+  if (e && typeof e === "object") (e as { usage?: Usage }).usage = usage;
+  return e;
+}
+
+export function usageOf(e: unknown): Usage | null {
+  const u = e && typeof e === "object" ? (e as { usage?: Usage }).usage : undefined;
+  return u && typeof u.inputTokens === "number" ? u : null;
 }
