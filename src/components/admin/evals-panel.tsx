@@ -35,9 +35,10 @@ function Metric({ label, value, hint, tone }: { label: string; value: string; hi
   );
 }
 
-type FeedKey = "strategicShareTop20" | "avgPairwiseSimilarity" | "redundancy" | "mixDeviation" | "explanationCoverage" | "negativeMatchShare" | "positiveMatchShare" | "followCoverage" | "freshShare7d" | "medianAgeDays";
+type FeedKey = "strategicShareTop20" | "offScopeShareTop20" | "avgPairwiseSimilarity" | "redundancy" | "mixDeviation" | "explanationCoverage" | "negativeMatchShare" | "positiveMatchShare" | "followCoverage" | "freshShare7d" | "medianAgeDays";
 const FEED_ROWS: { key: FeedKey; label: string; target?: (t: EvalSummary["feed"]["targets"]) => { text: string; ok: (v: number) => boolean }; fmt?: (v: number) => string }[] = [
   { key: "strategicShareTop20", label: "Strategic items in top 20", target: (t) => ({ text: `≥ ${pct(t.minStrategicShareTop20)}`, ok: (v) => v >= t.minStrategicShareTop20 }) },
+  { key: "offScopeShareTop20", label: "Off-scope items in top 20", target: (t) => ({ text: `≤ ${pct(t.maxOffScopeShareTop20 ?? 0.1)}`, ok: (v) => v <= (t.maxOffScopeShareTop20 ?? 0.1) }) },
   { key: "avgPairwiseSimilarity", label: "Average pairwise similarity", target: (t) => ({ text: `≤ ${t.maxAvgSimilarity}`, ok: (v) => v <= t.maxAvgSimilarity }), fmt: (v) => v.toFixed(2) },
   { key: "redundancy", label: "Adjacent redundancy", target: (t) => ({ text: `≤ ${pct(t.maxRedundancy)}`, ok: (v) => v <= t.maxRedundancy }) },
   { key: "mixDeviation", label: "Mix deviation from target", target: (t) => ({ text: `≤ ${t.maxMixDeviation}`, ok: (v) => v <= t.maxMixDeviation }), fmt: (v) => v.toFixed(2) },
@@ -121,7 +122,7 @@ function Scorecard({ run, aiConfigured }: { run: EvalRunView; aiConfigured: bool
             </table>
             {f.metrics.mix && f.metrics.targetMix ? (
               <p className="mt-2 text-xs text-muted">
-                Mix (actual / target): {(["interest", "strategic", "adjacent", "serendipity"] as const).map((b) => `${humanise(b)} ${pct(f.metrics.mix![b])} / ${pct(f.metrics.targetMix![b])}`).join(" · ")}
+                Mix (actual / target): {(["interest", "strategic", "adjacent", "practice", "serendipity"] as const).map((b) => `${b === "practice" ? "Product practice" : humanise(b)} ${pct(f.metrics.mix![b] ?? 0)} / ${pct(f.metrics.targetMix![b] ?? 0)}`).join(" · ")}
               </p>
             ) : null}
           </>

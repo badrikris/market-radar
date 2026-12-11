@@ -367,7 +367,7 @@ const WEIGHT_GROUPS = [
   { key: "signal_weights", title: "Signal score", description: "How a signal's overall score combines its dimension scores." },
   { key: "opportunity_weights", title: "Opportunity score", description: "Weights for opportunity assessment dimensions. Unknown dimensions are excluded, not guessed." },
   { key: "ranking_weights", title: "Feed ranking", description: "How the personal feed balances personal relevance against strategic importance, recency and quality." },
-  { key: "feed_mix", title: "Feed mix", description: "Target share of interest-matched, strategic, adjacent and serendipitous signals at the default exploration level." },
+  { key: "feed_mix", title: "Feed mix", description: "Target share of interest-matched, strategic, adjacent-market, product management practice and serendipitous signals at the default exploration level." },
 ] as const;
 
 export function WeightsTab() {

@@ -7,7 +7,7 @@ import { classifyHeuristic, reliabilityToEvidence, type HeuristicClassification,
 import { assessMateriality, matchEvent, type EventCandidate } from "@/lib/intel/dedup";
 import { scoreSignal } from "@/lib/intel/scoring";
 import { detectInjection, UNTRUSTED_PREAMBLE, wrapUntrusted } from "@/lib/security/untrusted";
-import { SIGNAL_CATEGORIES, THEMES, VALUE_CHAIN_STAGES } from "@/lib/config/taxonomy";
+import { coverageScope, SIGNAL_CATEGORIES, THEMES, VALUE_CHAIN_STAGES } from "@/lib/config/taxonomy";
 import { CuratorOutput, MaterialityOutput } from "../schemas";
 import type { RawItem, RunContext } from "../context";
 
@@ -117,7 +117,8 @@ export async function processItem(ctx: RunContext, raw: RawItem, orgs: OrgRef[],
   const heur = classifyHeuristic({ title: item.title, description: item.description, content: item.content, sourceCategory: item.sourceCategory, sourceReliability: item.reliability }, orgs, ctx.settings.org_context, keywords);
 
   // Stage 2 of the cost ladder: drop clearly irrelevant items before any AI spend.
-  const anySignal = heur.publishingRelevant || heur.technologies.length > 0 || heur.adjacentIndustry || heur.dims.strategicRelevance >= 3;
+  // Technology alone is not enough: general tech news must touch STM, an adjacent market or product practice.
+  const anySignal = heur.publishingRelevant || heur.fromCoreSource || heur.productManagement || !!heur.adjacentIndustry || heur.dims.strategicRelevance >= 3;
   if (!anySignal) {
     ctx.stats.articlesFiltered++;
     return { status: "filtered" };
@@ -293,7 +294,7 @@ async function createEventAndSignal(ctx: RunContext, item: ResearchedItem, heur:
        values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29,$30,$31,$32,$33,$34,$35,$36,$37,$38,$39,$40,$41,$42::vector)
        returning id`,
       [eventId, articleId, item.title, ai?.curated_headline && ai.curated_headline !== item.title ? ai.curated_headline : null, factual, orgsAll[0] ?? null, orgsAll,
-        (ai?.is_adjacent_industry ?? !!heur.adjacentIndustry) && !heur.publishingRelevant ? heur.adjacentIndustry ?? "adjacent" : "scholarly_publishing",
+        industryFor(category, heur, ai),
         category, ai?.content_type ?? (ai?.regulatory_status && ai.regulatory_status !== "not_regulatory" ? "regulatory" : heur.contentType),
         uniq([...(ai?.technologies ?? []), ...heur.technologies]).slice(0, 6), themes,
         uniq([...(ai?.tnq_products ?? []).filter((p) => productNames.has(p)), ...heur.tnqProducts]),
@@ -303,13 +304,20 @@ async function createEventAndSignal(ctx: RunContext, item: ResearchedItem, heur:
         ai?.what_changed ?? null, ai && !/^unclear/i.test(ai.why_it_matters) ? ai.why_it_matters : null, ai?.potential_implications ?? null,
         ai ? "ai" : "none", ai ? JSON.stringify(ai.think_further.slice(0, 5)) : null,
         dims.strategicRelevance, dims.businessImpact, dims.novelty, dims.evidenceStrength, dims.urgency, item.reliability, overall,
-        (ai?.is_adjacent_industry ?? !!heur.adjacentIndustry) && !heur.publishingRelevant, overall >= 75, toPgVector(embedding)],
+        category !== "product_management" && (ai?.is_adjacent_industry ?? !!heur.adjacentIndustry) && !heur.publishingRelevant, overall >= 75, toPgVector(embedding)],
     );
     return s.rows[0].id;
   });
   ctx.stats.newEvents++;
   ctx.stats.signalsCreated++;
   return { status: "new_event", signalId };
+}
+
+/** Industry label stored on the signal. The feed reads "scholarly_publishing" as in scope and "product_management" as practice content. */
+export function industryFor(category: string, heur: Pick<HeuristicClassification, "adjacentIndustry" | "publishingRelevant">, ai: Pick<CuratorOutput, "is_adjacent_industry"> | null): string {
+  if (category === "product_management") return "product_management";
+  if ((ai?.is_adjacent_industry ?? !!heur.adjacentIndustry) && !heur.publishingRelevant) return heur.adjacentIndustry ?? "adjacent";
+  return "scholarly_publishing";
 }
 
 function curatorSystem(ctx: RunContext) {
@@ -326,6 +334,11 @@ Rules:
 - For regulation, distinguish proposals from adopted requirements and requirements already in force.
 - Community posts are anecdotal evidence.
 - Use concise, plain business English (ASD-STE100 where practical).
+- Set relevant=false for items outside the coverage scope below. Set is_adjacent_industry=true for horizontal adjacencies.
+- strategic_relevance: 5 = directly affects STM publishers, ${c.companyName}'s products or its customers; 3 = an adjacent market or a wider research trend; 1-2 = background only.
+
+${coverageScope(c.companyName)}
+
 - Categories: ${Object.keys(SIGNAL_CATEGORIES).join(", ")}.
 - Theme keys: ${Object.entries(THEMES).map(([k, v]) => `${k} (${v.name})`).join(", ")}.
 - Value chain stage keys: ${Object.keys(VALUE_CHAIN_STAGES).join(", ")}.

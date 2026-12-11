@@ -32,7 +32,8 @@ export const OpportunityWeightsSchema = z.object({
 export const RankingWeightsSchema = z.object({
   personal: z.number(), strategic: z.number(), recency: z.number(), impact: z.number(), novelty: z.number(), reliability: z.number(),
 });
-export const FeedMixSchema = z.object({ interest: z.number(), strategic: z.number(), adjacent: z.number(), serendipity: z.number() });
+/** `practice` is product management practice content. Stored mixes from before it existed read it from the defaults. */
+export const FeedMixSchema = z.object({ interest: z.number(), strategic: z.number(), adjacent: z.number(), practice: z.number(), serendipity: z.number() });
 
 export const LimitsSchema = z.object({
   maxSearchCallsPerRun: z.number().int().min(0),
@@ -85,6 +86,8 @@ export const EvaluationSchema = z.object({
   relevanceMisScoreDelta: z.number().min(1).max(4),
   feedTargets: z.object({
     minStrategicShareTop20: z.number().min(0).max(1),
+    /** Most of the top 20 that may sit outside the coverage scope (general technology and the like). */
+    maxOffScopeShareTop20: z.number().min(0).max(1).default(0.1),
     maxAvgSimilarity: z.number().min(0).max(1),
     maxRedundancy: z.number().min(0).max(1),
     maxMixDeviation: z.number().min(0).max(1),
@@ -97,7 +100,7 @@ export type EvaluationConfig = z.infer<typeof EvaluationSchema>;
 export const DEFAULT_ORG_CONTEXT: OrgContext = {
   companyName: "TNQ Tech",
   description:
-    "Technology and content services company in scholarly publishing. Seeks technology-led growth, direct technology revenue and diversification, across the publishing value chain and adjacent markets.",
+    "Technology and content services company serving STM (scientific, technical and medical) and scholarly publishers. Seeks technology-led growth, direct technology revenue and diversification, across the STM publishing value chain and adjacent content and information markets.",
   expertise: [
     "Manuscript processing", "Copyediting and editorial workflows", "Author proofing", "Typesetting and page composition",
     "XML processing and structured content", "Scientific graphics", "Research integrity", "Publishing workflow automation",
@@ -133,10 +136,12 @@ export const DEFAULT_SETTINGS = {
     maxAttempts: 3,
     runTimeoutMinutes: 60,
   } satisfies Schedule,
-  signal_weights: { strategicRelevance: 0.25, businessImpact: 0.3, novelty: 0.15, evidenceStrength: 0.2, urgency: 0.1 },
+  // Strategic relevance to STM leads, so on-topic items outrank high-impact news from outside the market.
+  signal_weights: { strategicRelevance: 0.35, businessImpact: 0.25, novelty: 0.1, evidenceStrength: 0.2, urgency: 0.1 },
   opportunity_weights: { problemSignificance: 0.2, commercialPotential: 0.25, evidenceOfDemand: 0.2, rightToWin: 0.15, strategicAlignment: 0.1, whyNow: 0.1 },
-  ranking_weights: { personal: 0.25, strategic: 0.25, recency: 0.15, impact: 0.15, novelty: 0.1, reliability: 0.1 },
-  feed_mix: { interest: 0.6, strategic: 0.2, adjacent: 0.15, serendipity: 0.05 },
+  ranking_weights: { personal: 0.25, strategic: 0.3, recency: 0.15, impact: 0.1, novelty: 0.1, reliability: 0.1 },
+  // Mostly STM. Adjacent markets and product management practice get a steady share; little pure serendipity.
+  feed_mix: { interest: 0.5, strategic: 0.25, adjacent: 0.1, practice: 0.12, serendipity: 0.03 },
   limits: {
     maxSearchCallsPerRun: 40,
     maxDocumentsPerRun: 300,
@@ -145,7 +150,7 @@ export const DEFAULT_SETTINGS = {
     maxCostUsdPerRun: 5,
     fetchTimeoutMs: 15_000,
     perHostDelayMs: 1_000,
-    minRelevanceForFeed: 25,
+    minRelevanceForFeed: 30,
   } satisfies Limits,
   ai: {
     provider: "anthropic",
@@ -169,7 +174,8 @@ export const DEFAULT_SETTINGS = {
     minScoreToFlag: { warning: 3, critical: 1 },
     relevanceMisScoreDelta: 2,
     feedTargets: {
-      minStrategicShareTop20: 0.15,
+      minStrategicShareTop20: 0.2,
+      maxOffScopeShareTop20: 0.1,
       maxAvgSimilarity: 0.45,
       maxRedundancy: 0.1,
       maxMixDeviation: 0.2,

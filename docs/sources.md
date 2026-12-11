@@ -14,7 +14,32 @@ Only active `rss` sources are polled. Search runs only if a search provider and 
 
 ## Categories
 
-`primary` (organisations' own newsrooms and blogs), `publishing` (industry news), `technology`, `startup`, `community`, `regulatory`, `research`.
+`primary` (organisations' own newsrooms and blogs), `publishing` (STM and scholarly publishing news), `regulatory` (funder and open science policy), `research` (studies of scholarly communication), `adjacent` (wider publishing and information markets), `product_management` (product management practice), `community`, `technology`, `startup`.
+
+Items from `primary`, `publishing`, `research` and `regulatory` sources always reach the AI curator. Items from other sources need STM terms, a watched organisation, an adjacent-market match or product management content. General technology news without a link to research or publishing is filtered out.
+
+## Coverage scope
+
+Market Radar is tuned for STM (scientific, technical and medical) publishing:
+
+- **Core:** the STM value chain from research funding and creation, through submission, integrity checks, peer review, production and publication, to libraries, discovery, metrics, licensing and research data.
+- **Horizontal adjacencies:** education and book publishing, professional and clinical information, patents and standards, news publishers' content licensing, research management and information services. These fill the feed's "adjacent" share.
+- **Product management practice:** Lenny's Newsletter, Mind the Product, SVPG, Product Talk, Roman Pichler and John Cutler. Shown under the "Product management" category with its own share of the feed. The analyst uses these to shape questions for product managers, never as evidence of market change.
+- **Technology:** only when applied to research or publishing workflows.
+
+The scope text the curator and evaluator use is `COVERAGE_SCOPE` in `src/lib/config/taxonomy.ts`.
+
+## Applying new defaults to a live database
+
+Seeding only adds missing rows. Changes to the default coverage are applied by the coverage profile (`src/lib/config/coverage.ts`), once per version, at start-up and before CLI runs. Version 2 (STM focus):
+
+- adds the new organisations, sources and keywords;
+- pauses Hugging Face, GitHub Blog, OpenAI News, TechCrunch AI and Product Hunt (their articles and signals stay);
+- takes OpenAI, Anthropic, Google, Microsoft and Perplexity off the watchlist (records stay);
+- sets the feed mix, signal weights and ranking weights to the new defaults, raises the feed relevance floor to 30 and adds the evaluator's off-scope target;
+- keeps users, reading history, follows, opportunities, notes, schedules and an edited organisation description.
+
+To apply it by hand: `npm run coverage:apply`. To apply it again after admin edits: `npm run coverage:apply -- --force`.
 
 ## Reliability levels
 
