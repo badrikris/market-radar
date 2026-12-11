@@ -84,7 +84,7 @@ Each step is cheaper than the next, and each step removes work from the next.
 8. **Mid-size model for deep research** only for new or materially updated signals with `overall_score >= 55`, at most `maxDeepResearchPerRun` (default 10).
 9. **Large model for synthesis** (`claude-opus-5-5`) only when the run has new events or material updates (or is the initial scan).
 
-Budgets: `AiGateway.canSpend()` checks `maxTokensPerRun` (default 2 000 000) and `maxCostUsdPerRun` (default USD 0.50) before each call, and `run()` refuses any call whose worst-case cost (prompt plus full `maxTokens` output) would exceed the cost limit. When the budget is reached, later AI steps are skipped and the run is `partial`. While items are processed, 25% of both budgets is held back (`AiGateway.reserveShare`) so the briefing can still be written. Cost is estimated from `MODEL_PRICES` in `config/defaults.ts`, overridable with `AI_PRICE_OVERRIDES`.
+Budgets: `AiGateway.canSpend()` checks `maxTokensPerRun` (default 2 000 000) and `maxCostUsdPerRun` (default USD 5) before each call, and `run()` refuses any call whose worst-case cost (prompt plus full `maxTokens` output) would exceed the cost limit. When the budget is reached, later AI steps are skipped and the run is `partial`. While items are processed, 25% of both budgets is held back (`AiGateway.reserveShare`) so the briefing can still be written. Cost is estimated from `MODEL_PRICES` in `config/defaults.ts`, overridable with `AI_PRICE_OVERRIDES`.
 
 ## Data model
 
