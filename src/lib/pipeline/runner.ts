@@ -11,6 +11,7 @@ import { processItem } from "./agents/process";
 import { runDeepResearch } from "./agents/researcher";
 import { runSynthesis, updateThemesHeuristic } from "./agents/synthesis";
 import { runEvaluation } from "@/lib/eval/evaluator";
+import { notifyRunHighlights, type NotifyDeps } from "@/lib/notify/telegram";
 
 export interface RunDeps {
   fetch?: FetchFn;
@@ -19,6 +20,8 @@ export interface RunDeps {
   search?: SearchProvider | null;
   verifyImages?: boolean;
   now?: () => Date;
+  /** Telegram delivery overrides; null turns delivery off (tests). */
+  telegram?: NotifyDeps | null;
 }
 
 export interface RunRequest {
@@ -202,6 +205,8 @@ export async function runPipeline(db: Db, req: RunRequest, deps: RunDeps = {}): 
     await db.query("update agent_runs set status = $2, finished_at = now(), heartbeat_at = now(), stats = $3, est_tokens = $4, est_cost_usd = $5, error = $6 where id = $1", [
       rid, finalStatus, JSON.stringify(stats), ai.totalTokens, ai.costUsd, fatal ?? null,
     ]);
+    // Telegram highlights after a run that produced a briefing. Never affects the run's status.
+    if (finalStatus !== "failed" && deps.telegram !== null) await notifyRunHighlights(db, rid, deps.telegram ?? {});
     return { status: finalStatus, runId: rid, error: fatal };
   } catch (e) {
     if (runId) await db.query("update agent_runs set status = 'failed', finished_at = now(), error = $2 where id = $1", [runId, (e as Error).message]);

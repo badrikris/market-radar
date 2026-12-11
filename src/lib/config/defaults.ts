@@ -61,6 +61,16 @@ export const SearchConfigSchema = z.object({
 
 export const NotificationDefaultsSchema = z.object({ emailBriefing: z.boolean() });
 
+/** Telegram highlights after each run. Credentials are environment variables (TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID), never settings. */
+export const TelegramSchema = z.object({
+  enabled: z.boolean(),
+  /** Up to this many top signals per briefing (5-10). Fewer are sent when fewer exist; nothing is padded. */
+  maxHighlights: z.number().int().min(5).max(10),
+  /** Send a short "no new developments" note when a run has no highlights. */
+  sendWhenEmpty: z.boolean(),
+});
+export type TelegramConfig = z.infer<typeof TelegramSchema>;
+
 /** Agent 8 (Evaluator): audits insights, opportunities, threats and the feed after each run. */
 export const EvaluationSchema = z.object({
   enabled: z.boolean(),
@@ -150,6 +160,7 @@ export const DEFAULT_SETTINGS = {
   } satisfies AiConfig,
   search: { provider: "tavily", queriesPerOrganisation: 1 },
   notifications: { emailBriefing: false },
+  telegram: { enabled: true, maxHighlights: 10, sendWhenEmpty: false } satisfies TelegramConfig,
   evaluation: {
     enabled: true,
     sampleSize: 6,
@@ -179,6 +190,7 @@ export const SETTING_SCHEMAS = {
   ai: AiConfigSchema,
   search: SearchConfigSchema,
   notifications: NotificationDefaultsSchema,
+  telegram: TelegramSchema,
   evaluation: EvaluationSchema,
 } as const;
 

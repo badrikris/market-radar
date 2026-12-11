@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
 import { AdminSettingsProvider, ErrorBlock, LoadingBlock } from "./shared";
 import { InterestsTab, PreferencesTab, useMe } from "./personal-tab";
 import { OrganisationsTab, SourcesTab, UsersTab, WatchlistsTab } from "./admin-entities";
-import { AiTab, LimitsTab, OrgContextTab, ScheduleTab, SearchTab, WeightsTab } from "./admin-settings";
+import { AiTab, LimitsTab, OrgContextTab, ScheduleTab, SearchTab, TelegramTab, WeightsTab } from "./admin-settings";
 
 const PERSONAL = [
   { id: "interests", label: "Interests" },
@@ -22,6 +22,7 @@ const ADMIN = [
   { id: "schedule", label: "Agent schedule" },
   { id: "ai", label: "AI provider" },
   { id: "search", label: "Search & APIs" },
+  { id: "telegram", label: "Telegram highlights" },
   { id: "limits", label: "Cost & limits" },
   { id: "weights", label: "Scoring weights" },
   { id: "users", label: "Users" },
@@ -81,6 +82,7 @@ function DrawerBody({ tab, setTab, isAdmin }: { tab: TabId; setTab: (t: TabId) =
               <T.Content value="schedule" className="outline-none"><ScheduleTab /></T.Content>
               <T.Content value="ai" className="outline-none"><AiTab /></T.Content>
               <T.Content value="search" className="outline-none"><SearchTab /></T.Content>
+              <T.Content value="telegram" className="outline-none"><TelegramTab /></T.Content>
               <T.Content value="limits" className="outline-none"><LimitsTab /></T.Content>
               <T.Content value="weights" className="outline-none"><WeightsTab /></T.Content>
               <T.Content value="users" className="outline-none"><UsersTab /></T.Content>

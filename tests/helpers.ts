@@ -53,7 +53,7 @@ ${items.map((i) => `<item><title>${i.title}</title><link>${i.link}</link><descri
 export const longText = (s: string) => `${s} ${"The announcement describes the product, its customers, and the workflow it supports in detail. ".repeat(12)}`;
 
 export function deps(fetch: FetchFn, extra: Partial<RunDeps> = {}): RunDeps {
-  return { fetch, provider: null, embedder: new LocalEmbedder(), search: null, verifyImages: false, ...extra };
+  return { fetch, provider: null, embedder: new LocalEmbedder(), search: null, verifyImages: false, telegram: null, ...extra };
 }
 
 export async function makeUser(db: Db, email: string, role: "admin" | "user" = "user") {
