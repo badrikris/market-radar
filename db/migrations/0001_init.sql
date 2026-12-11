@@ -491,6 +491,7 @@ create table user_signal_states (
   saved boolean not null default false,
   saved_at timestamptz,
   dismissed boolean not null default false,
+  dismissed_at timestamptz,
   last_consumed_event_version int,
   last_consumed_signal_version int,
   feedback text check (feedback in ('more', 'less', 'not_relevant')),

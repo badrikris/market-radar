@@ -67,13 +67,14 @@ export function nextSlot(now: Date, s: Schedule): Slot | null {
  */
 export async function schedulerTick(db: Db, deps: RunDeps = {}): Promise<RunOutcome | { status: "idle"; reason: string }> {
   const schedule = await getSetting(db, "schedule");
+  // Automatic runs are off by default: runs are started with Run now. Nothing runs here, not even the initial scan.
+  if (!schedule.enabled) return { status: "idle", reason: "schedule disabled" };
   const now = deps.now?.() ?? new Date();
   const anySuccess = (await db.query("select 1 from agent_runs where status in ('succeeded','partial') limit 1")).rows.length > 0;
   if (!anySuccess) {
     // First configuration: historical scan of the previous N days.
     return runPipeline(db, { kind: "initial", trigger: "schedule", slotKey: "initial" }, deps);
   }
-  if (!schedule.enabled) return { status: "idle", reason: "schedule disabled" };
   const slot = dueSlot(now, schedule);
   if (!slot) return { status: "idle", reason: "no slot due" };
   return runPipeline(db, { kind: slot.kind, trigger: "schedule", slotKey: slot.slotKey, scheduledFor: slot.scheduledFor }, deps);

@@ -8,6 +8,15 @@ export interface DbOptions {
   migrate?: boolean;
 }
 
+export const DEFAULT_PGLITE_DIR = ".data/pglite";
+
+/** Database options from the environment. Empty values (as in a copied .env.example) count as unset. */
+export function dbOptionsFromEnv(env: NodeJS.ProcessEnv = process.env): { url?: string; pgliteDir: string } {
+  const url = env.DATABASE_URL?.trim() || undefined;
+  const pgliteDir = env.PGLITE_DIR?.trim() || DEFAULT_PGLITE_DIR;
+  return { url, pgliteDir };
+}
+
 /**
  * Production: DATABASE_URL (Supabase or any Postgres with pgvector) via node-postgres.
  * Local development and tests: embedded PGlite with the pgvector extension.

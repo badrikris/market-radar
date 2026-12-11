@@ -15,7 +15,8 @@
     "db:seed": "tsx scripts/seed.ts",
     "worker": "tsx scripts/worker.ts",
     "pipeline:run": "tsx scripts/run-pipeline.ts",
-    "user:create": "tsx scripts/create-user.ts"
+    "user:create": "tsx scripts/create-user.ts",
+    "eval": "tsx scripts/evaluate.ts"
   },
   "engines": {
     "node": ">=20"

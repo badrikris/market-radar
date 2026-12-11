@@ -341,8 +341,10 @@ export async function searchSignals(db: Db, userId: string, q: string, filters: 
     semantic = `greatest(0, 1 - (s.embedding <=> $${params.length}::vector))`;
   }
   params.push(limit);
+  // Extra ranking columns belong in the select list, before the FROM clause.
+  const select = CARD_SQL.replace("\n    from market_signals s", `, ts_rank(s.search, websearch_to_tsquery('english', $${qi})) as lex, ${semantic} as sem\n    from market_signals s`);
   const rows = (await db.query(
-    `${CARD_SQL}, ts_rank(s.search, websearch_to_tsquery('english', $${qi})) as lex, ${semantic} as sem
+    `${select}
       where ${[...where, `(s.search @@ websearch_to_tsquery('english', $${qi}) ${semantic !== "0" ? `or ${semantic} > 0.35` : ""})`].join(" and ")}
       order by (ts_rank(s.search, websearch_to_tsquery('english', $${qi})) * 2 + ${semantic}) desc, s.discovered_at desc limit $${params.length}`,
     params,

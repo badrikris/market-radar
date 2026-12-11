@@ -25,6 +25,12 @@ export function isPrivateIp(ip: string): boolean {
     if (v.startsWith("fc") || v.startsWith("fd") || v.startsWith("fe80")) return true;
     const mapped = v.match(/^::ffff:(\d+\.\d+\.\d+\.\d+)$/);
     if (mapped) return isPrivateIp(mapped[1]);
+    // WHATWG URL parsing rewrites [::ffff:127.0.0.1] as [::ffff:7f00:1]; decode the hex form too.
+    const mappedHex = v.match(/^::ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/);
+    if (mappedHex) {
+      const hi = parseInt(mappedHex[1], 16), lo = parseInt(mappedHex[2], 16);
+      return isPrivateIp(`${hi >> 8}.${hi & 255}.${lo >> 8}.${lo & 255}`);
+    }
     return false;
   }
   return true;

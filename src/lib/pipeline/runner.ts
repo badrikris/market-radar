@@ -10,6 +10,7 @@ import { runScout } from "./agents/scout";
 import { processItem } from "./agents/process";
 import { runDeepResearch } from "./agents/researcher";
 import { runSynthesis, updateThemesHeuristic } from "./agents/synthesis";
+import { runEvaluation } from "@/lib/eval/evaluator";
 
 export interface RunDeps {
   fetch?: FetchFn;
@@ -181,6 +182,11 @@ export async function runPipeline(db: Db, req: RunRequest, deps: RunDeps = {}): 
           return null;
         });
         await db.query("update briefings set significant_insights = $2, status = case when $3 then 'partial' else status end where id = $1", [b.rows[0].id, syn?.insightIds.length ?? 0, failed && ai.available]);
+      }
+
+      // Agent 8: Evaluator. Records findings; failures never fail the run's intelligence.
+      if (settings.evaluation?.enabled) {
+        await runEvaluation(ctx, { briefingId: b.rows[0].id }).catch(async (e) => { await ctx.error("evaluator", "Evaluation failed", (e as Error).message); });
       }
     } catch (e) {
       fatal = (e as Error).message;

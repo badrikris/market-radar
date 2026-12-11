@@ -61,6 +61,29 @@ export const SearchConfigSchema = z.object({
 
 export const NotificationDefaultsSchema = z.object({ emailBriefing: z.boolean() });
 
+/** Agent 8 (Evaluator): audits insights, opportunities, threats and the feed after each run. */
+export const EvaluationSchema = z.object({
+  enabled: z.boolean(),
+  /** Insights/opportunities/threats sent to the LLM judge per evaluation (0 disables the judge). */
+  sampleSize: z.number().int().min(0).max(50),
+  /** Signals sent to the relevance spot-check per evaluation (0 disables it). */
+  signalSampleSize: z.number().int().min(0).max(100),
+  judgeModelTask: z.enum(["classification", "summarisation", "deepResearch", "synthesis"]),
+  /** Judge scores (1-5) below `warning` are flagged; grounding/logic scores at or below `critical` are critical. */
+  minScoreToFlag: z.object({ warning: z.number().min(1).max(5), critical: z.number().min(1).max(5) }),
+  /** |judge relevance - stored relevance_score| at or above this marks a possibly mis-scored signal. */
+  relevanceMisScoreDelta: z.number().min(1).max(4),
+  feedTargets: z.object({
+    minStrategicShareTop20: z.number().min(0).max(1),
+    maxAvgSimilarity: z.number().min(0).max(1),
+    maxRedundancy: z.number().min(0).max(1),
+    maxMixDeviation: z.number().min(0).max(1),
+    maxNegativeMatchShare: z.number().min(0).max(1),
+    minExplanationCoverage: z.number().min(0).max(1),
+  }),
+});
+export type EvaluationConfig = z.infer<typeof EvaluationSchema>;
+
 export const DEFAULT_ORG_CONTEXT: OrgContext = {
   companyName: "TNQ Tech",
   description:
@@ -90,8 +113,9 @@ export const DEFAULT_ORG_CONTEXT: OrgContext = {
 
 export const DEFAULT_SETTINGS = {
   org_context: DEFAULT_ORG_CONTEXT,
+  // Runs are button-triggered (Run now) by default. Administrators can turn on automatic runs in Settings.
   schedule: {
-    enabled: true,
+    enabled: false,
     timezone: "Asia/Kolkata",
     runs: [{ kind: "morning", time: "07:00" }, { kind: "evening", time: "18:00" }],
     initialLookbackDays: 30,
@@ -126,6 +150,22 @@ export const DEFAULT_SETTINGS = {
   } satisfies AiConfig,
   search: { provider: "tavily", queriesPerOrganisation: 1 },
   notifications: { emailBriefing: false },
+  evaluation: {
+    enabled: true,
+    sampleSize: 6,
+    signalSampleSize: 12,
+    judgeModelTask: "deepResearch",
+    minScoreToFlag: { warning: 3, critical: 1 },
+    relevanceMisScoreDelta: 2,
+    feedTargets: {
+      minStrategicShareTop20: 0.15,
+      maxAvgSimilarity: 0.45,
+      maxRedundancy: 0.1,
+      maxMixDeviation: 0.2,
+      maxNegativeMatchShare: 0.1,
+      minExplanationCoverage: 0.9,
+    },
+  } satisfies EvaluationConfig,
 } as const;
 
 export const SETTING_SCHEMAS = {
@@ -139,6 +179,7 @@ export const SETTING_SCHEMAS = {
   ai: AiConfigSchema,
   search: SearchConfigSchema,
   notifications: NotificationDefaultsSchema,
+  evaluation: EvaluationSchema,
 } as const;
 
 export type SettingKey = keyof typeof SETTING_SCHEMAS;
