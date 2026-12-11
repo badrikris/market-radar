@@ -181,6 +181,9 @@ export const ENV_VARS: { name: string; group: "ai" | "search" | "runtime"; purpo
   { name: "DATABASE_URL", group: "runtime", purpose: "Postgres connection (embedded database when absent)" },
   { name: "CRON_SECRET", group: "runtime", purpose: "Bearer secret for /api/cron" },
   { name: "SCHEDULER_MODE", group: "runtime", purpose: "embedded | worker | cron" },
+  { name: "PIPELINE_RUNNER", group: "runtime", purpose: "Where Run now runs: inline (default) | github" },
+  { name: "GITHUB_DISPATCH_TOKEN", group: "runtime", purpose: "Token that starts the GitHub Actions pipeline run (PIPELINE_RUNNER=github)" },
+  { name: "GITHUB_REPOSITORY", group: "runtime", purpose: "owner/name of the repository with the pipeline workflow" },
   { name: "ALLOWED_EMAIL_DOMAINS", group: "runtime", purpose: "Restrict registration to these domains" },
   { name: "ADMIN_EMAILS", group: "runtime", purpose: "Accounts that become administrators" },
 ];

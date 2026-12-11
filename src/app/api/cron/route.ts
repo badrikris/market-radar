@@ -4,7 +4,7 @@ import { schedulerTick } from "@/lib/pipeline/scheduler";
 import { bearerMatches } from "@/lib/admin/cron-auth";
 
 export const dynamic = "force-dynamic";
-export const maxDuration = 800;
+export const maxDuration = 300;
 
 /**
  * Scheduler tick for external schedulers (Vercel Cron, Supabase pg_cron + pg_net, GitHub Actions, any
