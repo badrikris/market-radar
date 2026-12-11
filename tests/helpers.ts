@@ -57,7 +57,7 @@ export function deps(fetch: FetchFn, extra: Partial<RunDeps> = {}): RunDeps {
 }
 
 export async function makeUser(db: Db, email: string, role: "admin" | "user" = "user") {
-  const u = await registerUser(db, { email, name: email.split("@")[0], password: "correct horse battery staple" }, { ADMIN_EMAILS: role === "admin" ? email : "nobody@example.com" } as NodeJS.ProcessEnv);
+  const u = await registerUser(db, { email, name: email.split("@")[0], password: "correct horse battery staple" }, { ADMIN_EMAILS: role === "admin" ? email : "nobody@example.com" } as unknown as NodeJS.ProcessEnv);
   return u;
 }
 
