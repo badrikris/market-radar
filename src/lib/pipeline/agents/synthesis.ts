@@ -142,6 +142,7 @@ export async function runSynthesis(ctx: RunContext, briefingId: string): Promise
         schema: AnalystOutput,
         maxTokens: 12000,
         system: `You are the Market Analyst agent in Market Radar. Interpret significant developments, connect signals across companies and industries, and explain implications for customers and for the organisation below.
+Focus on STM and scholarly publishing and its adjacent markets. Signals with category="product_management" are product management practice articles, not market events: use them to sharpen the questions for product managers and the suggested investigations (for example a discovery method worth applying), but never cite them as evidence that the market changed.
 ${orgContextBlock(ctx)}
 ${RULES}`,
         user: `Briefing type: ${ctx.kind}. Window: ${ctx.lookbackFrom.toISOString()} to ${ctx.now.toISOString()}.

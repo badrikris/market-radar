@@ -6,18 +6,14 @@
  *
  * Usage: npm run worker   (SCHEDULER_INTERVAL_MS overrides the tick interval)
  */
-import { seedDefaults } from "@/lib/config/seed";
+import { ensureDefaults } from "@/lib/config/coverage";
 import { startSchedulerLoop } from "@/lib/pipeline/scheduler";
 import type { Db } from "@/lib/db/types";
 import { describeDb, openDb } from "./_env";
 
 async function main() {
   const db: Db = await openDb({ migrate: true });
-  const orgs = (await db.query<{ n: number }>("select count(*)::int as n from organisations")).rows[0].n;
-  if (orgs === 0) {
-    await seedDefaults(db);
-    console.log("[worker] seeded default watchlist and sources");
-  }
+  await ensureDefaults(db, (m) => console.log(`[worker] ${m}`));
   const interval = Number(process.env.SCHEDULER_INTERVAL_MS ?? 60_000);
   console.log(`[worker] started (pid ${process.pid}); database: ${describeDb()}; tick every ${Math.round(interval / 1000)}s`);
   const stop = startSchedulerLoop(async () => db, interval, (m) => console.log(new Date().toISOString(), m));

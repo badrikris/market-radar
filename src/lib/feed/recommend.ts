@@ -54,7 +54,8 @@ export interface UserProfile {
 }
 
 export interface RankingWeights { personal: number; strategic: number; recency: number; impact: number; novelty: number; reliability: number }
-export interface FeedMix { interest: number; strategic: number; adjacent: number; serendipity: number }
+/** Target shares per bucket. `practice` is product management practice content; older stored mixes without it read as 0. */
+export interface FeedMix { interest: number; strategic: number; adjacent: number; practice: number; serendipity: number }
 export type Bucket = keyof FeedMix;
 
 export interface RankedItem {
@@ -182,14 +183,20 @@ export function targetMix(mix: FeedMix, explorationLevel: number): FeedMix {
     interest: Math.max(0.2, mix.interest - shift),
     strategic: mix.strategic,
     adjacent: Math.max(0, mix.adjacent + shift * 0.6),
+    practice: Math.max(0, mix.practice ?? 0),
     serendipity: Math.max(0, mix.serendipity + shift * 0.4),
   };
-  const total = m.interest + m.strategic + m.adjacent + m.serendipity;
-  return { interest: m.interest / total, strategic: m.strategic / total, adjacent: m.adjacent / total, serendipity: m.serendipity / total };
+  const total = m.interest + m.strategic + m.adjacent + m.practice + m.serendipity;
+  return { interest: m.interest / total, strategic: m.strategic / total, adjacent: m.adjacent / total, practice: m.practice / total, serendipity: m.serendipity / total };
 }
 
 export function isStrategic(c: Candidate) {
   return c.publishingRelevant && (c.relevance >= 4 || (c.impact >= 4 && c.relevance >= 3));
+}
+
+/** Product management practice content (articles on how to do product work). */
+export function isPractice(c: Pick<Candidate, "category">) {
+  return c.category === "product_management";
 }
 
 export interface RankInput {
@@ -229,7 +236,7 @@ export function rankFeed(input: RankInput): RankedItem[] {
     const strategic = isStrategic(c);
     // Explicit negative feedback lowers ranking, but strategically important signals stay eligible.
     if (personal.negative && !strategic) base *= 0.6;
-    const bucket: Bucket = personal.score >= 0.3 ? "interest" : strategic ? "strategic" : c.isAdjacent ? "adjacent" : personal.negative ? "serendipity" : c.publishingRelevant ? "interest" : "serendipity";
+    const bucket: Bucket = personal.score >= 0.3 ? "interest" : isPractice(c) ? "practice" : strategic ? "strategic" : c.isAdjacent ? "adjacent" : personal.negative ? "serendipity" : c.publishingRelevant ? "interest" : "serendipity";
     scored.push({ c, base, bucket, personal, resurfaced: el.resurfaced, comps });
   }
 
@@ -239,7 +246,7 @@ export function rankFeed(input: RankInput): RankedItem[] {
   const mix = targetMix(input.mix, profile.explorationLevel);
   const remaining = new Set(scored.map((_, i) => i));
   const picked: number[] = [];
-  const counts: Record<Bucket, number> = { interest: 0, strategic: 0, adjacent: 0, serendipity: 0 };
+  const counts: Record<Bucket, number> = { interest: 0, strategic: 0, adjacent: 0, practice: 0, serendipity: 0 };
   const QUALITY_FLOOR = 0.22;
 
   const mmr = (i: number) => {
@@ -308,6 +315,7 @@ export function explain(c: Candidate, pm: PersonalMatch, bucket: Bucket, resurfa
     if (c.themes.length && c.relevance >= 4 && c.organisations.length > 1) return "Emerging trend across multiple organisations.";
     return `Strategically important for ${orgName}.`;
   }
+  if (bucket === "practice" || isPractice(c)) return "Product management practice.";
   if (bucket === "adjacent" || c.isAdjacent) return "Innovation from an adjacent industry.";
   if (bucket === "serendipity") return "Recommended to broaden your perspective.";
   if (c.tnqProducts.length) return `Relevant to ${c.tnqProducts[0]}.`;

@@ -7,14 +7,14 @@ import type { Db } from "@/lib/db/types";
 import type { AllSettings } from "@/lib/repo/settings";
 import { fromPgVector } from "@/lib/ai/embeddings";
 import { loadProfile } from "@/lib/feed/service";
-import { isStrategic, rankFeed, similarity, targetMix, type Bucket, type Candidate, type FeedMix, type UserSignalState } from "@/lib/feed/recommend";
+import { isPractice, isStrategic, rankFeed, similarity, targetMix, type Bucket, type Candidate, type FeedMix, type UserSignalState } from "@/lib/feed/recommend";
 import { checkUrlSyntax } from "@/lib/security/url-safety";
 import { datePlausibility, tokens } from "./checks";
 import type { EvalSummary, FeedMetrics, Finding } from "./types";
 
 export const MIN_COHORT = 3;
 const TOP = 20;
-const BUCKETS: Bucket[] = ["interest", "strategic", "adjacent", "serendipity"];
+const BUCKETS: Bucket[] = ["interest", "strategic", "adjacent", "practice", "serendipity"];
 /** Explanations that say nothing specific about why an item is shown. */
 const VAGUE_REASONS = new Set(["", "relevant to scholarly publishing.", "recommended for you.", "recommended."]);
 
@@ -116,6 +116,7 @@ export async function feedMetricsForUser(db: Db, settings: AllSettings, userId: 
   return {
     followCoverage: followCoverage == null ? null : r3(followCoverage),
     strategicShareTop20: r3(items.filter(({ c }) => isStrategic(c)).length / n),
+    offScopeShareTop20: r3(items.filter(({ c }) => !c.publishingRelevant && !c.isAdjacent && !isPractice(c)).length / n),
     mix, targetMix: Object.fromEntries(BUCKETS.map((b) => [b, r3(target[b])])) as FeedMetrics["targetMix"], mixDeviation: r3(mixDeviation),
     avgPairwiseSimilarity: pairs ? r3(simSum / pairs) : 0,
     redundancy: n > 1 ? r3(redundant / (n - 1)) : 0,
@@ -162,6 +163,7 @@ export async function evaluateFeed(db: Db, settings: AllSettings, now: Date): Pr
   const metrics: FeedEvaluation["metrics"] = {
     followCoverage: mean(per.map((p) => p.followCoverage)),
     strategicShareTop20: mean(per.map((p) => p.strategicShareTop20)),
+    offScopeShareTop20: mean(per.map((p) => p.offScopeShareTop20)),
     mixDeviation: mean(per.map((p) => p.mixDeviation)),
     avgPairwiseSimilarity: mean(per.map((p) => p.avgPairwiseSimilarity)),
     redundancy: mean(per.map((p) => p.redundancy)),
@@ -181,6 +183,7 @@ export async function evaluateFeed(db: Db, settings: AllSettings, now: Date): Pr
     if (count > 0) findings.push({ subjectType: "feed", subjectId: null, check, severity, message: `${count} of ${per.length} evaluated feeds: ${label}.`, details: { feeds: per.length, count, ...details } });
   };
   miss(`strategic share of top ${TOP} below ${t.minStrategicShareTop20}`, "feed.strategic_share", per.filter((p) => p.strategicShareTop20 < t.minStrategicShareTop20).length);
+  miss(`over ${t.maxOffScopeShareTop20} of top ${TOP} is outside the coverage scope (not STM, an adjacent market or product practice)`, "feed.off_scope", per.filter((p) => p.offScopeShareTop20 > t.maxOffScopeShareTop20).length);
   miss(`average pairwise similarity above ${t.maxAvgSimilarity} (low diversity)`, "feed.diversity", per.filter((p) => p.avgPairwiseSimilarity > t.maxAvgSimilarity).length);
   miss(`adjacent redundancy above ${t.maxRedundancy}`, "feed.redundancy", per.filter((p) => p.redundancy > t.maxRedundancy).length);
   miss(`bucket mix deviates from target by more than ${t.maxMixDeviation}`, "feed.mix", per.filter((p) => p.mixDeviation > t.maxMixDeviation).length, "info");

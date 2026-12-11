@@ -52,13 +52,36 @@ export const ORGANISATIONS: OrgSeed[] = [
   ["Clear Skies", "startup", 3, ["Papermill Alarm"], "https://clear-skies.co.uk"],
   ["STM Integrity Hub", "infrastructure", 3, [], "https://www.stm-assoc.org"],
   ["Semantic Scholar", "infrastructure", 3, ["Allen Institute for AI", "Ai2"], "https://www.semanticscholar.org"],
-  // AI platform providers (adjacent; potential partners and substitutes)
-  ["OpenAI", "technology_provider", 3, ["ChatGPT"], "https://openai.com"],
-  ["Anthropic", "technology_provider", 3, ["Claude"], "https://www.anthropic.com"],
-  ["Google", "technology_provider", 3, ["Google Scholar", "Gemini", "DeepMind"], "https://www.google.com"],
-  ["Microsoft", "technology_provider", 2, ["Copilot"], "https://www.microsoft.com"],
-  ["Perplexity", "technology_provider", 3, [], "https://www.perplexity.ai"],
+  // More STM publishers and societies
+  ["IOP Publishing", "society", 3, ["Institute of Physics Publishing"], "https://ioppublishing.org"],
+  ["BMJ Group", "publisher", 3, ["BMJ"], "https://www.bmj.com"],
+  ["JAMA Network", "society", 3, ["American Medical Association"], "https://jamanetwork.com"],
+  ["NEJM Group", "society", 3, ["New England Journal of Medicine", "NEJM"], "https://www.nejmgroup.org"],
+  ["Thieme", "publisher", 3, ["Thieme Group"], "https://www.thieme.com"],
+  ["Karger", "publisher", 2, ["Karger Publishers"], "https://www.karger.com"],
+  ["eLife", "publisher", 3, [], "https://elifesciences.org"],
+  ["AAAS", "society", 3, ["Science journals", "American Association for the Advancement of Science"], "https://www.aaas.org"],
+  // Infrastructure, libraries, standards and funders
+  ["ORCID", "infrastructure", 3, [], "https://orcid.org"],
+  ["DataCite", "infrastructure", 2, [], "https://datacite.org"],
+  ["COPE", "infrastructure", 3, ["Committee on Publication Ethics"], "https://publicationethics.org"],
+  ["NISO", "infrastructure", 2, ["National Information Standards Organization"], "https://www.niso.org"],
+  ["EBSCO", "infrastructure", 3, ["EBSCO Information Services"], "https://www.ebsco.com"],
+  ["OCLC", "infrastructure", 2, [], "https://www.oclc.org"],
+  ["Jisc", "infrastructure", 3, [], "https://www.jisc.ac.uk"],
+  ["cOAlition S", "regulator", 3, ["Plan S"], "https://www.coalition-s.org"],
+  ["National Institutes of Health", "regulator", 3, ["NIH"], "https://www.nih.gov"],
+  ["HighWire Press", "technology_provider", 2, ["HighWire"], "https://www.highwirepress.com"],
+  ["Scholastica", "technology_provider", 2, [], "https://scholasticahq.com"],
+  ["Public Knowledge Project", "infrastructure", 2, ["PKP", "Open Journal Systems"], "https://pkp.sfu.ca"],
+  ["Prophy", "startup", 2, [], "https://www.prophy.ai"],
 ];
+
+/**
+ * Organisations that earlier defaults watched but that sit outside the STM focus (general AI
+ * platforms). The coverage profile takes them off the watchlist; their records and links stay.
+ */
+export const RETIRED_ORGANISATIONS = ["OpenAI", "Anthropic", "Google", "Microsoft", "Perplexity"];
 
 type SourceSeed = [name: string, url: string, homepage: string, category: string, reliability: string];
 
@@ -67,33 +90,62 @@ type SourceSeed = [name: string, url: string, homepage: string, category: string
  * admin drawer, and one failing source never fails a run.
  */
 export const SOURCES: SourceSeed[] = [
+  // STM and scholarly publishing (core)
   ["The Scholarly Kitchen", "https://scholarlykitchen.sspnet.org/feed/", "https://scholarlykitchen.sspnet.org", "publishing", "high"],
   ["Retraction Watch", "https://retractionwatch.com/feed/", "https://retractionwatch.com", "publishing", "high"],
   ["Crossref Blog", "https://www.crossref.org/blog/index.xml", "https://www.crossref.org/blog/", "publishing", "high"],
   ["STM Association", "https://www.stm-assoc.org/feed/", "https://www.stm-assoc.org", "publishing", "high"],
   ["OASPA", "https://oaspa.org/feed/", "https://oaspa.org", "publishing", "high"],
   ["Charleston Hub", "https://www.charleston-hub.com/feed/", "https://www.charleston-hub.com", "publishing", "medium"],
-  ["Ithaka S+R", "https://sr.ithaka.org/feed/", "https://sr.ithaka.org", "research", "high"],
+  ["Research Information", "https://www.researchinformation.info/rss.xml", "https://www.researchinformation.info", "publishing", "medium"],
+  ["Learned Publishing (journal)", "https://onlinelibrary.wiley.com/feed/17414857/most-recent", "https://onlinelibrary.wiley.com/journal/17414857", "research", "high"],
+  ["Science — News", "https://www.science.org/rss/news_current.xml", "https://www.science.org/news", "publishing", "high"],
   ["Digital Science Blog", "https://www.digital-science.com/feed/", "https://www.digital-science.com", "primary", "medium"],
   ["The Official PLOS Blog", "https://theplosblog.plos.org/feed/", "https://theplosblog.plos.org", "primary", "medium"],
-  ["Science — News", "https://www.science.org/rss/news_current.xml", "https://www.science.org/news", "publishing", "high"],
+  ["ORCID Blog", "https://info.orcid.org/feed/", "https://info.orcid.org", "primary", "medium"],
+  // Policy, open science and research assessment
+  ["cOAlition S", "https://www.coalition-s.org/feed/", "https://www.coalition-s.org", "regulatory", "high"],
+  ["SPARC", "https://sparcopen.org/feed/", "https://sparcopen.org", "regulatory", "medium"],
+  ["Ithaka S+R", "https://sr.ithaka.org/feed/", "https://sr.ithaka.org", "research", "high"],
+  ["LSE Impact Blog", "https://blogs.lse.ac.uk/impactofsocialsciences/feed/", "https://blogs.lse.ac.uk/impactofsocialsciences/", "research", "medium"],
   ["arXiv cs.DL (Digital Libraries)", "https://rss.arxiv.org/rss/cs.DL", "https://arxiv.org/list/cs.DL/recent", "research", "medium"],
-  ["Hugging Face Blog", "https://huggingface.co/blog/feed.xml", "https://huggingface.co/blog", "technology", "medium"],
-  ["GitHub Blog", "https://github.blog/feed/", "https://github.blog", "technology", "medium"],
-  ["OpenAI News", "https://openai.com/news/rss.xml", "https://openai.com/news", "technology", "medium"],
-  ["TechCrunch — AI", "https://techcrunch.com/category/artificial-intelligence/feed/", "https://techcrunch.com", "technology", "medium"],
-  ["Product Hunt", "https://www.producthunt.com/feed", "https://www.producthunt.com", "startup", "low"],
+  // Horizontal adjacencies: wider publishing and information markets
+  ["Publishing Perspectives", "https://publishingperspectives.com/feed/", "https://publishingperspectives.com", "adjacent", "medium"],
+  // Community (scholarly topics only)
   ["Hacker News — publishing", "https://hnrss.org/newest?q=scholarly+OR+%22peer+review%22+OR+%22academic+publishing%22&points=10", "https://news.ycombinator.com", "community", "community"],
   ["Academia Stack Exchange", "https://academia.stackexchange.com/feeds", "https://academia.stackexchange.com", "community", "community"],
   ["Reddit r/academia", "https://www.reddit.com/r/academia/.rss", "https://www.reddit.com/r/academia", "community", "community"],
+  // Product management practice
+  ["Lenny's Newsletter", "https://www.lennysnewsletter.com/feed", "https://www.lennysnewsletter.com", "product_management", "medium"],
+  ["Mind the Product", "https://www.mindtheproduct.com/feed/", "https://www.mindtheproduct.com", "product_management", "medium"],
+  ["SVPG", "https://www.svpg.com/feed/", "https://www.svpg.com/articles/", "product_management", "medium"],
+  ["Product Talk", "https://www.producttalk.org/feed/", "https://www.producttalk.org", "product_management", "medium"],
+  ["Roman Pichler", "https://www.romanpichler.com/feed/", "https://www.romanpichler.com/blog/", "product_management", "medium"],
+  ["The Beautiful Mess (John Cutler)", "https://cutlefish.substack.com/feed", "https://cutlefish.substack.com", "product_management", "medium"],
+];
+
+/**
+ * Feeds that earlier defaults included but that are general technology news. The coverage profile
+ * pauses them (active = false) instead of deleting them, so past articles and signals keep their source.
+ */
+export const RETIRED_SOURCE_URLS = [
+  "https://huggingface.co/blog/feed.xml",
+  "https://github.blog/feed/",
+  "https://openai.com/news/rss.xml",
+  "https://techcrunch.com/category/artificial-intelligence/feed/",
+  "https://www.producthunt.com/feed",
 ];
 
 export const DEFAULT_KEYWORDS = [
   "paper mill", "AI peer review", "research integrity", "AI training data licensing", "JATS XML", "automated typesetting",
   "manuscript screening", "AI-generated content detection", "accessibility compliance", "European Accessibility Act",
+  "transformative agreement", "article processing charge", "preprint", "open science", "data availability statement",
+  "reviewer fatigue", "research assessment", "public access policy", "AI disclosure policy", "metadata quality",
+  "publish-review-curate", "society publishing", "scholarly infrastructure",
 ];
 
-export const DEFAULT_TECHNOLOGIES = ["Large language models", "AI agents", "Retrieval-augmented generation", "Document intelligence", "AI evaluation", "Image forensics", "Knowledge graphs"];
+/** Technologies watched only as they apply to publishing and research workflows. */
+export const DEFAULT_TECHNOLOGIES = ["Large language models", "AI agents", "Retrieval-augmented generation", "Document intelligence", "Image forensics", "Knowledge graphs"];
 
 const slugify = (s: string) => s.toLowerCase().replace(/&/g, "and").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 

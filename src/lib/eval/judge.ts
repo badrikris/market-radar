@@ -4,6 +4,7 @@
  */
 import { z } from "zod";
 import { UNTRUSTED_PREAMBLE, wrapUntrusted } from "@/lib/security/untrusted";
+import { coverageScope } from "@/lib/config/taxonomy";
 import type { ModelTask } from "@/lib/ai/types";
 import type { OrgContext } from "@/lib/config/defaults";
 import type { SignalRef } from "./checks";
@@ -18,8 +19,8 @@ export const JudgeOutput = z.object({
       id: z.string(),
       factual_grounding: Rated.describe("Are all factual claims supported by the cited signals? 1 = contradicted or invented, 5 = fully grounded."),
       logical_validity: Rated.describe("Does the conclusion follow from the evidence? 1 = non sequitur, 5 = sound."),
-      tnq_relevance: Rated.describe("Fit with the organisation's capabilities, products and strategic goals. 1 = irrelevant, 5 = central."),
-      novelty: Rated.describe("Non-obviousness to an experienced scholarly-publishing product manager. 1 = common knowledge, 5 = genuinely new."),
+      tnq_relevance: Rated.describe("Fit with the organisation's capabilities, products and strategic goals in STM publishing and its adjacencies. 1 = irrelevant or general technology, 5 = central."),
+      novelty: Rated.describe("Non-obviousness to an experienced STM-publishing product manager. 1 = common knowledge, 5 = genuinely new."),
       actionability: Rated.describe("Is there a specific, feasible next step? 1 = none, 5 = concrete and immediate."),
       specificity: Rated.describe("Passes the 'So what?' test: what changed, evidence, significance, who is affected, uncertainties. 1 = generic, 5 = specific."),
       issues: z.array(z.string()).describe("Concrete problems. Empty if none."),
@@ -165,6 +166,8 @@ export async function runRelevanceSpotCheck(ctx: EvalContext, sample: RelevanceS
     const r = await ctx.ai.run({
       task: cfg.judgeModelTask as ModelTask, label: "eval_relevance", schema: RelevanceOutput, maxTokens: 3000,
       system: `You are calibrating a market-intelligence classifier for the organisation below. For each signal, answer: is this relevant to ${ctx.settings.org_context.companyName}'s market? Rate 1 (irrelevant) to 5 (directly relevant to its products, customers or strategic goals) with one short reason. Judge only from the signal text.
+Use this scale: 5 = core STM publishing development that affects publishers, ${ctx.settings.org_context.companyName}'s products or its customers; 4 = STM value chain development with indirect effect; 3 = horizontal adjacency or wider research trend; 2-3 = product management practice (higher only when about publishing or research products); 1 = outside the scope below, including general technology news with no link to research or publishing.
+${coverageScope(ctx.settings.org_context.companyName)}
 ${orgContextText(ctx.settings.org_context)}
 ${UNTRUSTED_PREAMBLE}`,
       user: sample.map((s) => wrapUntrusted({ id: s.id, source: s.sourceName }, `${s.headline}\n${s.factualSummary}`, 1500)).join("\n"),

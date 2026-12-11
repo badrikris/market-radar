@@ -30,8 +30,10 @@ export type JudgeDimension = (typeof JUDGE_DIMENSIONS)[number];
 export interface FeedMetrics {
   followCoverage: number | null;
   strategicShareTop20: number;
-  mix: { interest: number; strategic: number; adjacent: number; serendipity: number };
-  targetMix: { interest: number; strategic: number; adjacent: number; serendipity: number };
+  /** Share of the top 20 that is outside the coverage scope: not STM, not an adjacent market, not product practice. */
+  offScopeShareTop20: number;
+  mix: { interest: number; strategic: number; adjacent: number; practice: number; serendipity: number };
+  targetMix: { interest: number; strategic: number; adjacent: number; practice: number; serendipity: number };
   mixDeviation: number;
   avgPairwiseSimilarity: number;
   redundancy: number;

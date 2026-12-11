@@ -9,7 +9,7 @@ import { z } from "zod";
 const Score = z.number().describe("Integer 1-5");
 
 export const CuratorOutput = z.object({
-  relevant: z.boolean().describe("False if the item has no plausible bearing on scholarly publishing, research, TNQ Tech's capabilities or the monitored adjacent markets."),
+  relevant: z.boolean().describe("False if the item is outside the coverage scope: STM and scholarly publishing, its horizontal adjacencies, or product management practice. General technology news with no link to research or publishing is not relevant."),
   curated_headline: z.string().nullable().describe("A clearer factual headline only if the original is vague or clickbait; otherwise null."),
   factual_summary: z.string().describe("Two or three sentences. Only facts stated in the source. No interpretation, no adjectives of significance."),
   event_date: z.string().nullable().describe("ISO date of the underlying event if the source states it, else null."),

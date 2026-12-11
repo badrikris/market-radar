@@ -167,7 +167,7 @@ interface Source {
   id: string; name: string; kind: string; url: string; homepage: string | null; category: string; reliability: string; active: boolean; discovered: boolean;
   fetch_interval_minutes: number; last_fetched_at: string | null; last_success_at: string | null; last_error: string | null; consecutive_failures: number;
 }
-const CATEGORIES = ["primary", "publishing", "technology", "startup", "community", "regulatory", "research"];
+const CATEGORIES = ["primary", "publishing", "technology", "startup", "community", "regulatory", "research", "adjacent", "product_management"];
 const RELIABILITY = ["high", "medium", "low", "community"];
 
 export function SourcesTab() {

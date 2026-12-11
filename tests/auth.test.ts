@@ -138,8 +138,8 @@ describe("settings validation", () => {
     expect(validateAdminSetting("ranking_weights", DEFAULT_SETTINGS.ranking_weights).ok).toBe(true);
     const bad = validateAdminSetting("ranking_weights", { ...DEFAULT_SETTINGS.ranking_weights, personal: 0.9 });
     expect(bad.ok).toBe(false);
-    expect(validateAdminSetting("feed_mix", { interest: 0.6, strategic: 0.2, adjacent: 0.15, serendipity: 0.06 }).ok).toBe(true); // within tolerance
-    expect(validateAdminSetting("feed_mix", { interest: 1.2, strategic: -0.2, adjacent: 0, serendipity: 0 }).ok).toBe(false);
+    expect(validateAdminSetting("feed_mix", { interest: 0.6, strategic: 0.2, adjacent: 0.1, practice: 0.05, serendipity: 0.06 }).ok).toBe(true); // within tolerance
+    expect(validateAdminSetting("feed_mix", { interest: 1.2, strategic: -0.2, adjacent: 0, practice: 0, serendipity: 0 }).ok).toBe(false);
     expect(validateAdminSetting("signal_weights", { strategicRelevance: 1 }).ok).toBe(false); // missing keys
   });
 

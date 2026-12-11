@@ -90,7 +90,7 @@ export const OrganisationInput = z.object({
 });
 export const OrganisationPatch = OrganisationInput.partial().extend({ approve: z.boolean().optional() });
 
-export const SOURCE_CATEGORIES = ["primary", "publishing", "technology", "startup", "community", "regulatory", "research"] as const;
+export const SOURCE_CATEGORIES = ["primary", "publishing", "technology", "startup", "community", "regulatory", "research", "adjacent", "product_management"] as const;
 export const SOURCE_RELIABILITY = ["high", "medium", "low", "community"] as const;
 export const SourceInput = z.object({
   name: z.string().trim().min(1).max(160),

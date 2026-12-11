@@ -8,14 +8,14 @@
  * Usage: npm run scheduler:tick
  * Exit code: 0 when the tick ran a slot or had nothing to do, 1 when the run failed.
  */
-import { seedDefaults } from "@/lib/config/seed";
+import { ensureDefaults } from "@/lib/config/coverage";
 import { getSetting } from "@/lib/repo/settings";
 import { schedulerTick } from "@/lib/pipeline/scheduler";
 import { describeDb, openDb } from "./_env";
 
 async function main() {
   const db = await openDb({ migrate: true });
-  if ((await db.query<{ n: number }>("select count(*)::int as n from organisations")).rows[0].n === 0) await seedDefaults(db);
+  await ensureDefaults(db);
   console.log(`[tick] ${new Date().toISOString()} database: ${describeDb()}`);
   const out = await schedulerTick(db);
   console.log(`[tick] ${JSON.stringify(out)}`);

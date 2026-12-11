@@ -12,6 +12,7 @@ npm run typecheck      # tsc --noEmit
 npm run lint
 npm run db:migrate     # apply db/migrations/*.sql in name order
 npm run db:seed        # organisations, sources, watchlists, default settings (idempotent)
+npm run coverage:apply # apply the current coverage profile (STM focus) to an existing database; --force to re-apply
 npm run worker         # scheduler loop, only needed when the schedule is enabled (off by default; Run now is the default trigger)
 npm run pipeline:run   # one manual run
 npm run user:create

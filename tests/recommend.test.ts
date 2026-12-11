@@ -6,7 +6,7 @@ import {
 
 const NOW = new Date("2026-12-11T06:00:00Z");
 const WEIGHTS: RankingWeights = { personal: 0.25, strategic: 0.25, recency: 0.15, impact: 0.15, novelty: 0.1, reliability: 0.1 };
-const MIX: FeedMix = { interest: 0.6, strategic: 0.2, adjacent: 0.15, serendipity: 0.05 };
+const MIX: FeedMix = { interest: 0.6, strategic: 0.2, adjacent: 0.15, practice: 0, serendipity: 0.05 };
 
 let k = 0;
 function cand(o: Partial<Candidate> = {}): Candidate {

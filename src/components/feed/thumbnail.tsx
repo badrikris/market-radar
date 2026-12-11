@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import {
-  Banknote, BarChart3, Cpu, FlaskConical, GitMerge, Handshake, Layers, MessageSquareWarning, MessagesSquare, Newspaper, Rocket, Scale, ShieldCheck, Tag, Users,
+  BookOpenCheck, Banknote, BarChart3, Compass, Cpu, FlaskConical, Gauge, GitMerge, Handshake, Layers, MessageSquareWarning, MessagesSquare, Newspaper, Rocket, Scale, ShieldCheck, Tag, Users,
   type LucideIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -10,6 +10,7 @@ import { imgSrc } from "./client";
 export const CATEGORY_ICONS: Record<string, LucideIcon> = {
   funding: Banknote, acquisition: GitMerge, financial: BarChart3, pricing: Tag, product: Rocket, partnership: Handshake, regulation: Scale,
   integrity: ShieldCheck, talent: Users, technology: Cpu, customer_pain: MessageSquareWarning, standards: Layers, research: FlaskConical, community: MessagesSquare,
+  open_science: BookOpenCheck, research_assessment: Gauge, product_management: Compass,
 };
 
 export const categoryIcon = (c: string) => CATEGORY_ICONS[c] ?? Newspaper;
