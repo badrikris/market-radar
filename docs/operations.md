@@ -79,14 +79,14 @@ See [sources.md](sources.md). Summary:
 | Setting | Default | Effect |
 | --- | --- | --- |
 | `maxTokensPerRun` | 2 000 000 | AI calls stop when the next call would exceed it. A quarter of this and of the cost limit is kept for the briefing (synthesis) while items are processed. |
-| `maxCostUsdPerRun` | 5 | AI calls stop when the estimate reaches it. |
+| `maxCostUsdPerRun` | 0.5 | Hard limit. A call is refused if its worst case (prompt plus full output allowance) would take the run over it, so a run never exceeds it. |
 | `maxDeepResearchPerRun` | 10 | Signals verified by the Researcher per run. |
 | `maxSearchCallsPerRun` | 40 | Web search requests per run. |
 | `maxDocumentsPerRun` | 300 | Items collected per run. |
 | `fetchTimeoutMs` | 15 000 | Per request. |
 | `perHostDelayMs` | 1 000 | Minimum delay between requests to one host. |
 
-Two runs a day at the default limits cost at most about USD 10 per day in AI usage. Typical runs cost much less, because most items are filtered or deduplicated before any AI call. Cost figures are estimates from list prices. Compare with the provider's billing each month and set `AI_PRICE_OVERRIDES` if prices change.
+Two runs a day at the default limits cost at most USD 1 per day in AI usage, plus web search (up to 40 calls a run, about USD 0.32 at Tavily pay-as-you-go prices). Typical runs cost much less, because most items are filtered or deduplicated before any AI call. Cost figures are estimates from list prices. Compare with the provider's billing each month and set `AI_PRICE_OVERRIDES` if prices change.
 
 ### Billing & runs view
 

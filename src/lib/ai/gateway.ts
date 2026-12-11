@@ -119,6 +119,12 @@ export class AiGateway {
     if (!this.provider) throw new AiNotConfiguredError();
     if (!this.canSpend()) throw new BudgetExceededError(`Run AI budget reached (${this.totalTokens} tokens, $${this.costUsd.toFixed(2)})`);
     const model = this.config.models[req.task];
+    // Hard cost limit: refuse a call whose worst case (full max_tokens output) would take the run over it.
+    const worst = this.worstCaseCost(req, model);
+    if (this.costUsd + worst > this.limits.maxCostUsdPerRun) {
+      this.denied++;
+      throw new BudgetExceededError(`Run AI cost limit: ${req.label} could cost up to $${worst.toFixed(2)} and $${this.costUsd.toFixed(2)} of $${this.limits.maxCostUsdPerRun.toFixed(2)} is used`);
+    }
     let r: StructuredResult<T>;
     try {
       r = await this.provider.generate(req, model);
@@ -129,6 +135,12 @@ export class AiGateway {
     }
     await this.account(req, model, r.usage, true);
     return r;
+  }
+
+  /** Upper bound for one call: input estimated from prompt length (about 3.5 characters per token), output at max_tokens. */
+  worstCaseCost(req: Pick<StructuredRequest<unknown>, "system" | "user" | "maxTokens">, model: string) {
+    const inputTokens = Math.ceil((req.system.length + req.user.length) / 3.5);
+    return estimateCost(model, inputTokens, req.maxTokens ?? 8000);
   }
 
   private async account(req: StructuredRequest<unknown>, model: string, usage: Usage, ok: boolean) {
