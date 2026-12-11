@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dispatchGithubRun, githubDispatchConfig, pipelineRunner } from "@/lib/pipeline/dispatch";
+import { DispatchError, dispatchGithubRun, explainDispatchError, githubDispatchConfig, pipelineRunner } from "@/lib/pipeline/dispatch";
 
 describe("pipeline dispatch", () => {
   it("defaults to the inline runner", () => {
@@ -27,5 +27,21 @@ describe("pipeline dispatch", () => {
 
     const denied = (async () => new Response("Bad credentials", { status: 401 })) as unknown as typeof fetch;
     await expect(dispatchGithubRun(cfg, {}, denied)).rejects.toThrow(/401/);
+  });
+
+  it("explains GitHub's refusal without the token", async () => {
+    const cfg = { token: "secret-token", repository: "acme/radar", ref: "main", workflow: "pipeline.yml" };
+    const forbidden = (async () => Response.json({ message: "Resource not accessible by personal access token" }, { status: 403 })) as unknown as typeof fetch;
+    const err = await dispatchGithubRun(cfg, {}, forbidden).catch((e) => e);
+    expect(err).toBeInstanceOf(DispatchError);
+    expect(err.githubMessage).toBe("Resource not accessible by personal access token");
+    const text = explainDispatchError(err, cfg);
+    expect(text).toMatch(/HTTP 403/);
+    expect(text).toMatch(/Read and write/);
+    expect(text).not.toContain("secret-token");
+    expect(explainDispatchError(new DispatchError(401, "Bad credentials"), cfg)).toMatch(/not valid/);
+    expect(explainDispatchError(new DispatchError(404, "Not Found"), cfg)).toMatch(/owner\/name/);
+    expect(explainDispatchError(new DispatchError(422, "No ref found for: main"), cfg)).toMatch(/GITHUB_WORKFLOW_REF/);
+    expect(explainDispatchError(new TypeError("fetch failed"), cfg)).toMatch(/Could not reach GitHub/);
   });
 });
