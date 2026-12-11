@@ -171,3 +171,20 @@ describe("AI gateway accounting", () => {
     expect(runnerInfo({} as NodeJS.ProcessEnv).url).toBeNull();
   });
 });
+
+describe("hard cost limit", () => {
+  it("refuses a call whose worst case would take the run over the cost limit", async () => {
+    let calls = 0;
+    const provider: AiProvider = { name: "fake", async generate() { calls++; return { data: { ok: true } as never, model: "m", usage: { inputTokens: 1000, outputTokens: 1000 } }; } };
+    // claude-opus-5-5 at 12,000 output tokens: up to $0.24 per call.
+    const ai = new AiGateway(provider, { ...DEFAULT_SETTINGS.ai }, { maxTokensPerRun: 2_000_000, maxCostUsdPerRun: 0.5 });
+    const req = { task: "synthesis" as const, system: "s", user: "u", schema: z.object({ ok: z.boolean() }), label: "analyst", maxTokens: 12_000 };
+    ai.costUsd = 0.3;
+    await expect(ai.run(req)).rejects.toThrow(/cost limit/);
+    expect(calls).toBe(0);
+    ai.costUsd = 0.2;
+    await ai.run(req);
+    expect(calls).toBe(1);
+    expect(ai.costUsd).toBeLessThanOrEqual(0.5);
+  });
+});
