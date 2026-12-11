@@ -1,4 +1,5 @@
 import { checkUrlSafe } from "@/lib/security/url-safety";
+import { robotsAllows } from "./robots";
 
 export interface FetchOptions {
   timeoutMs?: number;
@@ -8,6 +9,8 @@ export interface FetchOptions {
   lastModified?: string | null;
   retries?: number;
   method?: "GET" | "HEAD";
+  /** Skip the robots.txt check (only for the robots.txt request itself). */
+  skipRobots?: boolean;
 }
 
 export interface FetchResult {
@@ -24,7 +27,7 @@ export interface FetchResult {
 
 export type FetchFn = (url: string, opts?: FetchOptions) => Promise<FetchResult>;
 
-const USER_AGENT = process.env.FETCH_USER_AGENT ?? "MarketRadarBot/1.0 (+market intelligence; respects robots.txt)";
+const USER_AGENT = process.env.FETCH_USER_AGENT ?? "MarketRadarBot/1.0 (+market intelligence; honours robots.txt)";
 
 const lastHit = new Map<string, number>();
 
@@ -59,7 +62,11 @@ class RetryableError extends Error {}
  * per-host politeness delay and retry with backoff on 429/5xx/network errors.
  */
 export function createFetcher(perHostDelayMs = 1000): FetchFn {
-  return async (rawUrl, opts = {}) => {
+  const robotsFetch = async (u: string) => {
+    const r = await fetcher(u, { skipRobots: true, retries: 0, timeoutMs: 8000, maxBytes: 500_000, accept: "text/plain" });
+    return r.status ? { status: r.status, body: r.body } : null;
+  };
+  const fetcher: FetchFn = async (rawUrl, opts = {}) => {
     const timeoutMs = opts.timeoutMs ?? 15000;
     const maxBytes = opts.maxBytes ?? 3_000_000;
     try {
@@ -69,6 +76,9 @@ export function createFetcher(perHostDelayMs = 1000): FetchFn {
           for (let hop = 0; hop < 5; hop++) {
             const check = await checkUrlSafe(url);
             if (!check.ok) return failure(url, 0, `blocked: ${check.reason}`);
+            if (!opts.skipRobots && process.env.RESPECT_ROBOTS_TXT !== "false" && !(await robotsAllows(check.url, robotsFetch))) {
+              return failure(url, 0, "blocked: disallowed by robots.txt");
+            }
             await politeDelay(check.url.hostname, perHostDelayMs);
             const headers: Record<string, string> = { "user-agent": USER_AGENT, accept: opts.accept ?? "*/*" };
             if (opts.etag) headers["if-none-match"] = opts.etag;
@@ -96,6 +106,7 @@ export function createFetcher(perHostDelayMs = 1000): FetchFn {
       return failure(rawUrl, 0, (e as Error).message || String(e));
     }
   };
+  return fetcher;
 }
 
 function failure(url: string, status: number, error: string): FetchResult {
