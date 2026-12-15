@@ -4,6 +4,7 @@ import type { VcEstimate, VcSegment, VcSource } from "@/lib/value-chain/queries"
 import Link from "next/link";
 import { DIRECTION_LABEL, formatUsdRange, isLowReliabilityReport, isStale, MEASURE_LABEL, METHOD_LABEL, segmentAnchor, SOURCE_TYPE_LABEL } from "@/lib/value-chain/format";
 import { cn } from "@/lib/utils";
+import { fmtDay } from "@/components/intelligence/bits";
 
 /** Server-rendered card for one value chain segment or adjacency. URLs arrive sanitised (safeExternalHref). */
 
@@ -26,11 +27,11 @@ function SourceLine({ s }: { s: VcSource }) {
       <ExtLink href={s.url} className={s.url ? "" : "font-medium"}>{s.title}</ExtLink>
       <span className="text-muted">
         {s.publisher ? ` · ${s.publisher}` : ""} · {SOURCE_TYPE_LABEL[s.source_type] ?? s.source_type}
-        {s.date_note ? ` · ${s.date_note}` : s.published_on ? ` · published ${s.published_on}` : ""}
-        {s.accessed_on ? ` · checked ${s.accessed_on}` : ""}
+        {s.date_note ? ` · ${s.date_note}` : s.published_on ? ` · published ${fmtDay(s.published_on)}` : ""}
+        {s.accessed_on ? ` · checked ${fmtDay(s.accessed_on)}` : ""}
       </span>
       {s.quoted_figure ? <span className="block text-fg">“{s.quoted_figure}”</span> : null}
-      {!s.url ? <span className="block text-muted">Internal file, no public link.</span> : null}
+      {!s.url && s.source_type === "internal_estimate" ? <span className="block text-muted">Internal file, no public link.</span> : null}
     </li>
   );
 }
@@ -130,6 +131,9 @@ export function SegmentCard({ s }: { s: VcSegment }) {
           <div className="space-y-1">
             {s.tnq_base ? <p><span className="text-muted">TNQ base: </span>{s.tnq_base}</p> : null}
             {s.notes ? <p><span className="text-muted">Notes: </span>{s.notes}</p> : null}
+            {s.fit && s.priority_score !== null ? (
+              <p className="text-xs text-muted">Fit {s.fit}/3 is TNQ&apos;s right to win from its listed assets (team judgement). Priority {s.priority_score} = fit × (5 − steps from core).</p>
+            ) : null}
           </div>
           {s.peer_moves.length ? (
             <div>

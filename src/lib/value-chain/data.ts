@@ -11,14 +11,14 @@
 
 export type SegmentKind = "value_chain" | "adjacency";
 export type Direction = "core" | "upstream" | "downstream" | "adjacent_publishing" | "new_industry";
-export type EstimateMethod = "report_est" | "our_est" | "top_down" | "bottom_up" | "academic" | "filing";
+export type EstimateMethod = "report_est" | "our_est" | "top_down" | "bottom_up" | "academic" | "filing" | "press";
 export type SourceType = "market_report" | "annual_report" | "academic_study" | "press" | "company_filing" | "internal_estimate" | "industry_body" | "company_website";
 export type Confidence = "low" | "medium" | "high";
 /** What a figure measures. Only services_spend is comparable with TNQ's revenue pool. */
 export type Measure = "services_spend" | "end_market" | "company_revenue" | "imputed_cost" | "broader_market";
 
 /** Bump when curated data changes, so syncValueChain updates existing databases. */
-export const VALUE_CHAIN_DATA_VERSION = 2;
+export const VALUE_CHAIN_DATA_VERSION = 3;
 
 export interface SegmentSeed {
   code: string;
@@ -264,7 +264,7 @@ export const ESTIMATES: EstimateSeed[] = [
     headline: true,
     note: "The only global STM-specific figure found. Market report estimate, low reliability; the reported AI revenue of Wiley and Taylor & Francis below are hard anchors.",
     geography: "Global",
-    measure: "services_spend",
+    measure: "end_market",
     sources: [{ key: "d4-src-straits", title: "AI Datasets and Licensing for Academic Research and Publishing Market", publisher: "Straits Research", url: "https://straitsresearch.com/report/ai-datasets-and-licensing-for-academic-research-and-publishing-market", publishedOn: null, dateNote: "last updated 24 Aug 2026", accessedOn: ACCESSED, type: "market_report", quoted: "Valued at USD 462.32 million in 2025; USD 581.14 million in 2026; USD 3,622.10 million by 2034 (CAGR 25.7%)", usage: "Headline size for STM AI licensing." }],
   },
   {
@@ -289,10 +289,10 @@ export const ESTIMATES: EstimateSeed[] = [
     high: 75 * M,
     year: 2024,
     scope: "One publisher group's expected AI partnership revenue (Informa / Taylor & Francis, 2024)",
-    method: "filing",
+    method: "press",
     confidence: "medium",
     headline: false,
-    note: "Company expectation reported by the trade press, not a market size. The source gives £58m ($75m).",
+    note: "Company expectation reported by the trade press, not a company filing and not a market size. The source gives £58m ($75m) and shows no publication date.",
     geography: "Global",
     measure: "company_revenue",
     sources: [{ key: "d4-src-tandf", title: "Taylor & Francis set to make $58m from AI in 2024 as it reveals second partnership", publisher: "The Bookseller", url: "https://thebookseller.com/news/taylor-francis-set-to-make-58m-from-ai-in-2024-as-it-reveals-second-partnership", publishedOn: null, accessedOn: ACCESSED, type: "press", quoted: "Informa expects to earn £58m ($75m) from Artificial Intelligence (AI) partnerships in 2024", usage: "Anchor: second hard data point for STM AI licensing." }],
@@ -472,7 +472,7 @@ export const PLAYERS: PlayerSeed[] = [
   { segment: "C0", name: "Integra", role: "Journal production and editorial services", sourceUrl: "https://www.integranxt.com", sourceTitle: "Integra website" },
   { segment: "C0", name: "Newgen KnowledgeWorks", role: "Journal and book production services", sourceUrl: "https://www.newgenkw.com", sourceTitle: "Newgen KnowledgeWorks website" },
   { segment: "C0", name: "KGL", role: "Journal production, editorial and accessibility services", sourceUrl: "https://www.kwglobal.com", sourceTitle: "KGL website" },
-  { segment: "C0", name: "Cenveo Publisher Services", role: "Full-service journal production (for example Taylor & Francis global journal content)", sourceUrl: "https://prnewswire.com/news-releases/taylor--francis-group-awards-full-service-production-for-global-journal-content-to-cenveo-300624971.html", sourceTitle: "Taylor & Francis awards journal production to Cenveo" },
+  { segment: "C0", name: "Cenveo Publisher Services", role: "Full-service journal production (Taylor & Francis contract announced in 2018; source is dated)", sourceUrl: "https://prnewswire.com/news-releases/taylor--francis-group-awards-full-service-production-for-global-journal-content-to-cenveo-300624971.html", sourceTitle: "Taylor & Francis awards journal production to Cenveo" },
   { segment: "C0", name: "Westchester Publishing Services", role: "Production services for scholarly publishers", sourceUrl: "https://www.westchesterpublishingservices.com/about-us/markets-we-serve/", sourceTitle: "Westchester: markets we serve" },
   { segment: "C0", name: "Kriyadocs", role: "Production workflow platform and services (Exeter Premedia Services)", sourceUrl: "https://www.kriyadocs.com", sourceTitle: "Kriyadocs website" },
   // U1 Submission checks and decision support
@@ -501,7 +501,7 @@ export const PLAYERS: PlayerSeed[] = [
   { segment: "U4", name: "Writefull (Digital Science)", org: "Writefull", role: "AI language feedback for academic writing", sourceUrl: "https://www.writefull.com", sourceTitle: "Writefull website" },
   // D1 Accessibility
   { segment: "D1", name: "KGL", role: "Accessibility remediation and guidance for publishers", sourceUrl: "https://www.kwglobal.com/wp-content/uploads/2024/09/Accessibility-for-Publishers-Updated-Edition.pdf", sourceTitle: "KGL: Accessibility for Publishers" },
-  { segment: "D1", name: "Benetech", role: "Global Certified Accessible: certifies publishers' EPUB workflows (Elsevier, Macmillan Learning, university presses)", sourceUrl: "https://benetech.org/work-area/content-services/", sourceTitle: "Benetech: Global Certified Accessible" },
+  { segment: "D1", name: "Benetech", role: "Global Certified Accessible certification for publishers' accessible EPUB", sourceUrl: "https://benetech.org/work-area/content-services/", sourceTitle: "Benetech: Global Certified Accessible" },
   { segment: "D1", name: "HighWire (MPS)", org: "HighWire Press", role: "Accessibility compliance on hosted platforms", sourceUrl: "https://www.highwirepress.com/blog/accessibility-compliance-publishing-strategic-advantage/", sourceTitle: "HighWire: Accessibility compliance for publishers" },
   { segment: "D1", name: "Straive", role: "Accessibility conversion as part of content services", sourceUrl: "https://www.straive.com", sourceTitle: "Straive website" },
   // D2 Repository deposit, metadata and enrichment
@@ -514,7 +514,7 @@ export const PLAYERS: PlayerSeed[] = [
   { segment: "D3", name: "Digital Science (Dimensions, Altmetric)", org: "Digital Science", role: "Research database and attention analytics", sourceUrl: "https://www.dimensions.ai/products", sourceTitle: "Dimensions products" },
   { segment: "D3", name: "Clarivate (Web of Science, InCites, JCR)", org: "Clarivate", role: "Citation index, research analytics and journal metrics", sourceUrl: "https://clarivate.com/products/scientific-and-academic-research/research-analytics-evaluation-and-management-solutions/", sourceTitle: "Clarivate research analytics" },
   { segment: "D3", name: "Elsevier (Scopus, SciVal)", org: "Elsevier", role: "Citation database and research analytics", sourceUrl: "https://www.elsevier.com/products/scival/research-analytics", sourceTitle: "Elsevier SciVal research analytics" },
-  { segment: "D3", name: "Scholarly iQ", role: "COUNTER usage statistics and analytics for publishers", sourceUrl: "https://scholarlyiq.com/about/", sourceTitle: "Scholarly iQ: about" },
+  { segment: "D3", name: "Scholarly iQ", role: "Usage statistics and analytics for publishers", sourceUrl: "https://scholarlyiq.com/about/", sourceTitle: "Scholarly iQ: about" },
   { segment: "D3", name: "ATC", role: "Usage and predictive analytics for publishers", sourceUrl: "https://www.atc.gr/usage-predictive-analytics-for-publishers/", sourceTitle: "ATC: usage analytics for publishers" },
   { segment: "D3", name: "OpenAlex", role: "Open index of scholarly works used for analytics", sourceUrl: "https://openalex.org", sourceTitle: "OpenAlex website" },
   // D4 Rights, licensing and AI licensing

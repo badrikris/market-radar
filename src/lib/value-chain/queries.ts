@@ -167,9 +167,3 @@ export async function getValueChain(db: Db): Promise<VcSegment[]> {
     };
   });
 }
-
-/** Sources grouped by segment, for the Resources page and the API. */
-export async function listSourcesBySegment(db: Db) {
-  const chain = await getValueChain(db);
-  return chain.map((s) => ({ code: s.code, name: s.name, kind: s.kind, estimates: s.estimates }));
-}

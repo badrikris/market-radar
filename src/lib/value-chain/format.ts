@@ -32,6 +32,7 @@ export const METHOD_LABEL: Record<string, string> = {
   bottom_up: "Bottom-up estimate",
   academic: "Academic study",
   filing: "Company filing",
+  press: "Press report",
 };
 
 export const SOURCE_TYPE_LABEL: Record<string, string> = {
@@ -40,7 +41,7 @@ export const SOURCE_TYPE_LABEL: Record<string, string> = {
   academic_study: "Academic study",
   press: "Press",
   company_filing: "Company filing",
-  internal_estimate: "Internal estimate",
+  internal_estimate: "TNQ estimate",
   industry_body: "Industry body",
   company_website: "Company website",
 };
