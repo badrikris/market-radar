@@ -18,7 +18,7 @@ export type Confidence = "low" | "medium" | "high";
 export type Measure = "services_spend" | "end_market" | "company_revenue" | "imputed_cost" | "broader_market";
 
 /** Bump when curated data changes, so syncValueChain updates existing databases. */
-export const VALUE_CHAIN_DATA_VERSION = 3;
+export const VALUE_CHAIN_DATA_VERSION = 4;
 
 export interface SegmentSeed {
   code: string;
@@ -147,12 +147,12 @@ const PEER_REVIEW_BUCKET = (segment: string, headline: boolean): EstimateSeed =>
   segment,
   low: 0.25 * B,
   high: 0.25 * B,
-  year: null,
+  year: 2025,
   scope: "Peer review technology, one bucket shared by U1, U2 and U3 (do not add the three together)",
   method: "our_est",
   confidence: "low",
   headline,
-  note: "TNQ working estimate from the market sizing exercise. The matrix does not split it by segment or state a year.",
+  note: "TNQ working estimate from the market sizing exercise. The matrix does not split it by segment. Year: 2025, as confirmed by TNQ.",
   geography: "Global",
   measure: "services_spend",
   sources: [matrix(`${segment.toLowerCase()}-src-matrix`, segment === "U1" ? "Part of ~$0.25B peer review tech (est.)" : "Same bucket", "Headline size for this segment; shared with the other peer review segments.")],
@@ -164,12 +164,12 @@ export const ESTIMATES: EstimateSeed[] = [
     segment: "C0",
     low: 1.0 * B,
     high: 1.0 * B,
-    year: null,
+    year: 2025,
     scope: "Outsourced journal production services (copy editing, XML, pagination)",
     method: "our_est",
     confidence: "low",
     headline: true,
-    note: "TNQ working estimate from the market sizing exercise; the year and method are not stated in the matrix.",
+    note: "TNQ working estimate from the market sizing exercise, for 2025 (year confirmed by TNQ; the method is not stated in the matrix).",
     geography: "Global",
     measure: "services_spend",
     sources: [matrix("c0-src-matrix", "~$1.0B (est.)", "Headline size for the core.")],
@@ -242,12 +242,12 @@ export const ESTIMATES: EstimateSeed[] = [
     segment: "U4",
     low: 0.6 * B,
     high: 0.6 * B,
-    year: null,
+    year: 2025,
     scope: "Author services: language editing and writing tools sold to researchers",
     method: "our_est",
     confidence: "low",
     headline: true,
-    note: "TNQ working estimate from the market sizing exercise; the year is not stated.",
+    note: "TNQ working estimate from the market sizing exercise, for 2025 (year confirmed by TNQ).",
     geography: "Global",
     measure: "services_spend",
     sources: [matrix("u4-src-matrix", "~$0.6B (est.)", "Headline size for author services.")],
@@ -320,12 +320,12 @@ export const ESTIMATES: EstimateSeed[] = [
     segment: "D5+",
     low: 0.4 * B,
     high: 0.4 * B,
-    year: null,
+    year: 2025,
     scope: "Hosting and content delivery platforms for scholarly publishers",
     method: "our_est",
     confidence: "low",
     headline: true,
-    note: "TNQ working estimate from the market sizing exercise; the year is not stated.",
+    note: "TNQ working estimate from the market sizing exercise, for 2025 (year confirmed by TNQ).",
     geography: "Global",
     measure: "services_spend",
     sources: [matrix("d5-src-matrix", "~$0.4B (est.)", "Headline size for hosting platforms.")],
