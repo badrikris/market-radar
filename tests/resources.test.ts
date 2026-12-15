@@ -53,6 +53,18 @@ describe("groupResources", () => {
     expect(t.internalOnly).toBe(1);
   });
 
+  it("lists a source under the segment of the estimate it supports", () => {
+    const page = groupResources(segments, estimates, [src("x", "C0", { estimate_id: "e2" })]);
+    expect(page.groups.find((g) => g.segment.code === "U4")?.sources.map((s) => s.id)).toEqual(["x"]);
+    expect(page.groups.find((g) => g.segment.code === "C0")?.sources ?? []).toEqual([]);
+  });
+
+  it("counts unsafe URLs as missing links and sorts unknown types last", () => {
+    const page = groupResources(segments, estimates, [src("u", "C0", { source_type: "blog", url: "javascript:alert(1)" }), src("k", "C0")]);
+    expect(page.totals.withoutLink).toBe(1);
+    expect(page.groups.find((g) => g.segment.code === "C0")?.sources.map((s) => s.id)).toEqual(["k", "u"]);
+  });
+
   it("filters by type, segment and text, and ignores unknown types", () => {
     expect(groupResources(segments, estimates, sources, { type: "press" }).groups.map((g) => g.segment.code)).toEqual(["U4"]);
     expect(groupResources(segments, estimates, sources, { segment: "C0" }).groups.map((g) => g.segment.code)).toEqual(["C0"]);
@@ -83,6 +95,7 @@ describe("getResourcesPage", () => {
     const db = await bareDb();
     const page = await getResourcesPage(db);
     expect(page.available).toBe(false);
+    expect(page.missing).toContain("market_size_sources.title");
     expect(page.groups).toEqual([]);
   });
 
@@ -104,6 +117,17 @@ describe("getResourcesPage", () => {
     const s = page.groups[0].sources[0];
     expect(s).toMatchObject({ title: "AI training data licensing market", published_on: "2025-01-15", accessed_on: null, source_type: "market_report" });
     expect(s.estimate).toMatchObject({ low_usd: 2.3e9, high_usd: 3e9, year: 2025, confidence: null });
+  });
+
+  it("names missing columns instead of failing", async () => {
+    const db = await bareDb();
+    await db.exec(`
+      create table value_chain_segments (code text primary key, name text not null, kind text not null, direction text, sort_order int not null default 0);
+      create table market_size_estimates (id uuid primary key, segment_code text, low_usd numeric, high_usd numeric, year int, scope text, method text, is_headline boolean);
+      create table market_size_sources (id uuid primary key, estimate_id uuid, segment_code text, title text, url text, published_on date, accessed_on date, source_type text, quoted_figure text, usage_note text);
+    `);
+    const page = await getResourcesPage(db);
+    expect(page).toMatchObject({ available: false, missing: ["market_size_sources.publisher"] });
   });
 
   it("shows only accepted estimates and their sources when the table tracks review status", async () => {

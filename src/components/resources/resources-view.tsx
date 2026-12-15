@@ -59,7 +59,9 @@ function Filters({ filter, segmentOptions }: { filter: ResourceFilter; segmentOp
 }
 
 function SourceItem({ s }: { s: ResourceGroup["sources"][number] }) {
-  const href = safeExternalHref(s.url);
+  const internal = s.source_type === "internal_estimate";
+  // A TNQ working estimate is never shown as an external source, even if a URL was stored with it.
+  const href = internal ? null : safeExternalHref(s.url);
   const published = fmtDay(s.published_on);
   const accessed = fmtDay(s.accessed_on);
   return (
@@ -74,10 +76,10 @@ function SourceItem({ s }: { s: ResourceGroup["sources"][number] }) {
         ) : (
           <span className="font-medium">{s.title}</span>
         )}
-        <Badge variant={s.source_type === "internal_estimate" ? "warning" : "default"}>{typeLabel(s.source_type)}</Badge>
+        <Badge variant={internal ? "warning" : "default"}>{typeLabel(s.source_type)}</Badge>
       </div>
       <p className="mt-1 text-xs text-muted">
-        {[s.publisher, published ? `Published ${published}` : "Publication date not stated", accessed ? `Accessed ${accessed}` : null, href ? null : "No public link"].filter(Boolean).join(" · ")}
+        {[s.publisher, published ? `Published ${published}` : "Publication date not stated", accessed ? `Accessed ${accessed}` : null, href || internal ? null : "No public link"].filter(Boolean).join(" · ")}
       </p>
       <dl className="mt-2 grid gap-x-4 gap-y-1 text-sm sm:grid-cols-[9rem_1fr]">
         {s.quoted_figure ? (
@@ -99,7 +101,7 @@ function SourceItem({ s }: { s: ResourceGroup["sources"][number] }) {
           </>
         ) : null}
       </dl>
-      {s.source_type === "internal_estimate" ? <p className="mt-2 text-xs text-muted">Internal working estimate, not a published source. Treat as a hypothesis until checked against a published figure.</p> : null}
+      {internal ? <p className="mt-2 text-xs text-muted">TNQ working estimate, not a published source. Treat as a hypothesis until checked against a published figure.</p> : null}
     </li>
   );
 }
@@ -119,7 +121,13 @@ function Group({ g }: { g: ResourceGroup }) {
           <Link href={`/value-chain#${encodeURIComponent(`seg-${g.segment.code}`)}`} className="text-brand-700 underline-offset-2 hover:underline dark:text-brand">View on value chain</Link>
         </span>
       </header>
-      {headline ? <p className="mt-1 text-sm text-muted">Market size: <span className="text-fg">{estimateText(headline)}</span>{headline.scope ? ` · ${headline.scope}` : ""}</p> : null}
+      {headline ? (
+        g.unsourcedEstimates.some((e) => e.id === headline.id) ? (
+          <p className="mt-1 text-sm text-muted">Market size: <span className="text-fg">not sourced yet</span></p>
+        ) : (
+          <p className="mt-1 text-sm text-muted">Market size: <span className="text-fg">{estimateText(headline)}</span>{headline.scope ? ` · ${headline.scope}` : ""}</p>
+        )
+      ) : null}
       {g.unsourcedEstimates.length ? (
         <p className="mt-3 flex items-start gap-2 rounded-md border border-amber-300 bg-amber-50/60 px-3 py-2 text-sm text-amber-900 dark:bg-amber-500/10 dark:text-amber-300">
           <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden />
@@ -145,7 +153,7 @@ export function ResourcesView({ data, segmentOptions, filter }: { data: Resource
 
       {!data.available ? (
         <EmptyState icon={<BookOpen />} title="Market sizing has not been set up yet">
-          The value chain tables are missing from the database. Run <code>npm run db:migrate</code> and <code>npm run db:seed</code>, then reload this page.
+          The database is missing {data.missing.length === 1 ? "this column" : "these columns"}: <code>{data.missing.slice(0, 6).join(", ")}{data.missing.length > 6 ? ", …" : ""}</code>. Run <code>npm run db:migrate</code> and <code>npm run db:seed</code>, then reload this page.
         </EmptyState>
       ) : (
         <>

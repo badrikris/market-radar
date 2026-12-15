@@ -1,4 +1,5 @@
 import type { Db } from "@/lib/db/types";
+import { safeExternalHref } from "@/lib/security/url-safety";
 
 /**
  * Market sizing resources: every source behind a market size on the value chain page, grouped by segment.
@@ -16,7 +17,7 @@ export const SOURCE_TYPE_LABEL: Record<SourceType, string> = {
   industry_body: "Industry body",
   press: "Press",
   company_website: "Company website",
-  internal_estimate: "Internal estimate",
+  internal_estimate: "TNQ estimate",
 };
 
 export const METHOD_LABEL: Record<string, string> = {
@@ -25,6 +26,7 @@ export const METHOD_LABEL: Record<string, string> = {
   top_down: "Top-down estimate",
   bottom_up: "Bottom-up estimate",
   academic: "Academic estimate",
+  filing: "Company filing",
 };
 
 export interface ResourceSegment {
@@ -72,6 +74,8 @@ export interface ResourceGroup {
 export interface ResourcesPage {
   /** False until the value chain tables exist (their migration has not been applied). */
   available: boolean;
+  /** Tables or columns the page needs but the database lacks. */
+  missing: string[];
   groups: ResourceGroup[];
   totals: { sources: number; segmentsWithSources: number; withoutLink: number; internalOnly: number; unsourcedEstimates: number; byType: Record<string, number> };
 }
@@ -83,7 +87,13 @@ export interface ResourceFilter {
 }
 
 const num = (v: unknown) => (v === null || v === undefined || v === "" ? null : Number(v));
-const day = (v: unknown) => (v == null ? null : v instanceof Date ? v.toISOString().slice(0, 10) : String(v).slice(0, 10));
+const day = (v: unknown) => (v == null ? null : String(v).slice(0, 10));
+const typeRank = (t: string) => {
+  const i = SOURCE_TYPES.indexOf(t as SourceType);
+  return i < 0 ? SOURCE_TYPES.length : i;
+};
+/** The segment a source counts toward: the segment of the estimate it supports, else its own. */
+const effectiveSegment = (s: ResourceSource, estById: Map<string, ResourceEstimate>) => (s.estimate_id && estById.get(s.estimate_id)?.segment_code) || s.segment_code;
 
 /** Pure grouping step, kept separate so it can be tested without a database. */
 export function groupResources(segments: ResourceSegment[], estimates: ResourceEstimate[], sources: ResourceSource[], filter: ResourceFilter = {}): ResourcesPage {
@@ -103,9 +113,9 @@ export function groupResources(segments: ResourceSegment[], estimates: ResourceE
     if (segment && seg.code !== segment) continue;
     const segEstimates = estimates.filter((e) => e.segment_code === seg.code).sort((a, b) => Number(b.is_headline) - Number(a.is_headline) || (b.year ?? 0) - (a.year ?? 0));
     const segSources = sources
-      .filter((s) => s.segment_code === seg.code && matches(s))
+      .filter((s) => effectiveSegment(s, estById) === seg.code && matches(s))
       .map((s) => ({ ...s, estimate: s.estimate_id ? estById.get(s.estimate_id) ?? null : null }))
-      .sort((a, b) => SOURCE_TYPES.indexOf(a.source_type as SourceType) - SOURCE_TYPES.indexOf(b.source_type as SourceType) || (b.published_on ?? "").localeCompare(a.published_on ?? "") || a.title.localeCompare(b.title));
+      .sort((a, b) => typeRank(a.source_type) - typeRank(b.source_type) || (b.published_on ?? "").localeCompare(a.published_on ?? "") || a.title.localeCompare(b.title));
     const unsourcedEstimates = segEstimates.filter((e) => !sourced.has(e.id));
     const filtering = !!(type || q);
     // Hide segments with nothing to show; keep those with unsourced sizes so the gap is visible.
@@ -118,11 +128,12 @@ export function groupResources(segments: ResourceSegment[], estimates: ResourceE
   for (const s of all) byType[s.source_type] = (byType[s.source_type] ?? 0) + 1;
   return {
     available: true,
+    missing: [],
     groups,
     totals: {
       sources: all.length,
       segmentsWithSources: groups.filter((g) => g.sources.length).length,
-      withoutLink: all.filter((s) => !s.url).length,
+      withoutLink: all.filter((s) => !safeExternalHref(s.url)).length,
       internalOnly: groups.filter((g) => g.sources.length && g.sources.every((s) => s.source_type === "internal_estimate")).length,
       unsourcedEstimates: groups.reduce((n, g) => n + g.unsourcedEstimates.length, 0),
       byType,
@@ -130,32 +141,38 @@ export function groupResources(segments: ResourceSegment[], estimates: ResourceE
   };
 }
 
-async function tablesExist(db: Db): Promise<boolean> {
-  const r = await db.query<{ n: number }>(
-    "select count(*)::int as n from information_schema.tables where table_schema = current_schema() and table_name in ('value_chain_segments','market_size_estimates','market_size_sources')",
-  );
-  return r.rows[0]?.n === 3;
+const REQUIRED: Record<string, string[]> = {
+  value_chain_segments: ["code", "name", "kind", "direction", "sort_order"],
+  market_size_estimates: ["id", "segment_code", "low_usd", "high_usd", "year", "scope", "method", "is_headline"],
+  market_size_sources: ["id", "estimate_id", "segment_code", "title", "publisher", "url", "published_on", "accessed_on", "source_type", "quoted_figure", "usage_note"],
+};
+
+const EMPTY_TOTALS: ResourcesPage["totals"] = { sources: 0, segmentsWithSources: 0, withoutLink: 0, internalOnly: 0, unsourcedEstimates: 0, byType: {} };
+
+export interface ResourcesData {
+  missing: string[];
+  segments: ResourceSegment[];
+  estimates: ResourceEstimate[];
+  sources: ResourceSource[];
 }
 
-async function estimateColumns(db: Db): Promise<Set<string>> {
-  const r = await db.query<{ column_name: string }>(
-    "select column_name from information_schema.columns where table_schema = current_schema() and table_name = 'market_size_estimates' and column_name in ('confidence','review_status')",
+/** Loads the raw rows once. Reports missing tables or columns instead of failing. */
+export async function loadResources(db: Db): Promise<ResourcesData> {
+  const cols = await db.query<{ table_name: string; column_name: string }>(
+    "select table_name, column_name from information_schema.columns where table_schema = current_schema() and table_name in ('value_chain_segments','market_size_estimates','market_size_sources')",
   );
-  return new Set(r.rows.map((x) => x.column_name));
-}
-
-export async function getResourcesPage(db: Db, filter: ResourceFilter = {}): Promise<ResourcesPage> {
-  if (!(await tablesExist(db))) return { available: false, groups: [], totals: { sources: 0, segmentsWithSources: 0, withoutLink: 0, internalOnly: 0, unsourcedEstimates: 0, byType: {} } };
-  const cols = await estimateColumns(db);
+  const have = new Set(cols.rows.map((r) => `${r.table_name}.${r.column_name}`));
+  const missing = Object.entries(REQUIRED).flatMap(([t, cs]) => cs.filter((c) => !have.has(`${t}.${c}`)).map((c) => `${t}.${c}`));
+  if (missing.length) return { missing, segments: [], estimates: [], sources: [] };
   // Only accepted estimates are shown; proposed or rejected sizes and their sources stay off the page.
-  const accepted = cols.has("review_status") ? " where review_status = 'accepted'" : "";
+  const accepted = have.has("market_size_estimates.review_status") ? " where review_status = 'accepted'" : "";
+  const confidence = have.has("market_size_estimates.confidence") ? "confidence" : "null as confidence";
   const [seg, est, src] = await Promise.all([
     db.query<ResourceSegment>("select code, name, kind, direction, sort_order from value_chain_segments"),
+    db.query<Record<string, unknown>>(`select id, segment_code, low_usd, high_usd, year, scope, method, is_headline, ${confidence} from market_size_estimates${accepted}`),
     db.query<Record<string, unknown>>(
-      `select id, segment_code, low_usd, high_usd, year, scope, method, is_headline, ${cols.has("confidence") ? "confidence" : "null as confidence"} from market_size_estimates${accepted}`,
-    ),
-    db.query<Record<string, unknown>>(
-      "select id, estimate_id, segment_code, title, publisher, url, published_on, accessed_on, source_type, quoted_figure, usage_note from market_size_sources",
+      // Dates as text so the server's time zone cannot shift them by a day.
+      "select id, estimate_id, segment_code, title, publisher, url, to_char(published_on, 'YYYY-MM-DD') as published_on, to_char(accessed_on, 'YYYY-MM-DD') as accessed_on, source_type, quoted_figure, usage_note from market_size_sources",
     ),
   ]);
   const estimates: ResourceEstimate[] = est.rows.map((r) => ({
@@ -173,19 +190,28 @@ export async function getResourcesPage(db: Db, filter: ResourceFilter = {}): Pro
   const sources: ResourceSource[] = src.rows
     .filter((r) => !r.estimate_id || shown.has(String(r.estimate_id)))
     .map((r) => ({
-    id: String(r.id),
-    estimate_id: r.estimate_id ? String(r.estimate_id) : null,
-    segment_code: String(r.segment_code),
-    title: String(r.title),
-    publisher: (r.publisher as string) ?? null,
-    url: (r.url as string) || null,
-    published_on: day(r.published_on),
-    accessed_on: day(r.accessed_on),
-    source_type: String(r.source_type),
-    quoted_figure: (r.quoted_figure as string) ?? null,
-    usage_note: (r.usage_note as string) ?? null,
-  }));
-  return groupResources(seg.rows.map((s) => ({ ...s, sort_order: Number(s.sort_order) })), estimates, sources, filter);
+      id: String(r.id),
+      estimate_id: r.estimate_id ? String(r.estimate_id) : null,
+      segment_code: String(r.segment_code),
+      title: String(r.title),
+      publisher: (r.publisher as string) ?? null,
+      url: (r.url as string) || null,
+      published_on: day(r.published_on),
+      accessed_on: day(r.accessed_on),
+      source_type: String(r.source_type),
+      quoted_figure: (r.quoted_figure as string) ?? null,
+      usage_note: (r.usage_note as string) ?? null,
+    }));
+  return { missing: [], segments: seg.rows.map((s) => ({ ...s, sort_order: Number(s.sort_order) })), estimates, sources };
+}
+
+export function resourcesPageFrom(data: ResourcesData, filter: ResourceFilter = {}): ResourcesPage {
+  if (data.missing.length) return { available: false, missing: data.missing, groups: [], totals: EMPTY_TOTALS };
+  return groupResources(data.segments, data.estimates, data.sources, filter);
+}
+
+export async function getResourcesPage(db: Db, filter: ResourceFilter = {}): Promise<ResourcesPage> {
+  return resourcesPageFrom(await loadResources(db), filter);
 }
 
 /** "US$0.9-1.1B" or "US$400M". Values are in US dollars. */
