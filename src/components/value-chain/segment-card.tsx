@@ -1,7 +1,8 @@
 import { ExternalLink } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import type { VcEstimate, VcSegment, VcSource } from "@/lib/value-chain/queries";
-import { DIRECTION_LABEL, formatUsdRange, isStale, METHOD_LABEL, segmentAnchor, SOURCE_TYPE_LABEL } from "@/lib/value-chain/format";
+import Link from "next/link";
+import { DIRECTION_LABEL, formatUsdRange, isLowReliabilityReport, isStale, MEASURE_LABEL, METHOD_LABEL, segmentAnchor, SOURCE_TYPE_LABEL } from "@/lib/value-chain/format";
 import { cn } from "@/lib/utils";
 
 /** Server-rendered card for one value chain segment or adjacency. URLs arrive sanitised (safeExternalHref). */
@@ -25,7 +26,7 @@ function SourceLine({ s }: { s: VcSource }) {
       <ExtLink href={s.url} className={s.url ? "" : "font-medium"}>{s.title}</ExtLink>
       <span className="text-muted">
         {s.publisher ? ` · ${s.publisher}` : ""} · {SOURCE_TYPE_LABEL[s.source_type] ?? s.source_type}
-        {s.published_on ? ` · published ${s.published_on}` : ""}
+        {s.date_note ? ` · ${s.date_note}` : s.published_on ? ` · published ${s.published_on}` : ""}
         {s.accessed_on ? ` · checked ${s.accessed_on}` : ""}
       </span>
       {s.quoted_figure ? <span className="block text-fg">“{s.quoted_figure}”</span> : null}
@@ -43,6 +44,9 @@ function Estimate({ e, primary }: { e: VcEstimate; primary?: boolean }) {
         {e.year ? <span className="text-sm text-muted">{e.year}</span> : <span className="text-sm text-muted">year not stated</span>}
         <Badge variant="outline">{METHOD_LABEL[e.method] ?? e.method}</Badge>
         <Badge variant={CONF_TONE[e.confidence]}>{e.confidence} confidence</Badge>
+        {isLowReliabilityReport(e.sources) ? <Badge variant="warning" title="Figure from the public summary of a paid market report">Market report, low reliability</Badge> : null}
+        {e.measure !== "services_spend" ? <Badge variant="default">{MEASURE_LABEL[e.measure]}</Badge> : null}
+        {e.geography && e.geography !== "Global" ? <Badge variant="default">{e.geography} only</Badge> : null}
         {isStale(e.year) ? <Badge variant="warning" title="The figure is more than three years old">Older than 3 years</Badge> : null}
       </div>
       <p className="text-sm">{e.scope}</p>
@@ -72,6 +76,7 @@ export function SegmentCard({ s }: { s: VcSegment }) {
           </p>
         </div>
         <div className="flex flex-wrap gap-1.5">
+          {s.kind === "adjacency" ? <Badge variant="outline">Adjacent market</Badge> : null}
           {s.foothold ? <Badge variant="success">Foothold</Badge> : <Badge>New</Badge>}
           {s.fit ? <Badge variant="outline" title="Right to win from TNQ's listed assets (1-3), team judgement">Fit {s.fit}/3</Badge> : null}
           {s.priority_score !== null ? <Badge variant="outline" title="Fit × (5 − steps from core)">Priority {s.priority_score}</Badge> : null}
@@ -83,6 +88,11 @@ export function SegmentCard({ s }: { s: VcSegment }) {
       <div className="mt-4 grid gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <div>
           <h4 className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted">Market size</h4>
+          {s.headline && s.headline.measure !== "services_spend" ? (
+            <p className="mb-2 text-xs text-muted">
+              {s.kind === "adjacency" ? "Not sized in the TNQ matrix. " : ""}Shown for context: {MEASURE_LABEL[s.headline.measure].toLowerCase()}{s.headline.geography && s.headline.geography !== "Global" ? `, ${s.headline.geography} only` : ""}, not TNQ&apos;s addressable services spend.
+            </p>
+          ) : null}
           {s.headline ? <Estimate e={s.headline} primary /> : <p className="text-sm text-muted">{s.sizing_gap}</p>}
           {others.length ? (
             <details className="mt-3 group">
@@ -99,9 +109,13 @@ export function SegmentCard({ s }: { s: VcSegment }) {
             <ul className="space-y-2">
               {s.players.map((p) => (
                 <li key={p.id} className="text-sm">
-                  <span className="font-medium">{p.name}</span>
+                  {p.organisation_slug ? (
+                    <Link href={`/companies/${encodeURIComponent(p.organisation_slug)}`} className="font-medium hover:underline">{p.name}</Link>
+                  ) : (
+                    <span className="font-medium">{p.name}</span>
+                  )}
                   <span className="block text-xs text-muted">{p.role}</span>
-                  {p.source_url ? <ExtLink href={p.source_url} className="text-xs">{p.source_title ?? "Source"}</ExtLink> : null}
+                  {p.source_url ? <ExtLink href={p.source_url} className="text-xs">{p.source_title ?? "Source"}</ExtLink> : p.source_title ? <span className="text-xs text-muted">{p.source_title}</span> : null}
                 </li>
               ))}
             </ul>

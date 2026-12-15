@@ -14,6 +14,11 @@ export type Direction = "core" | "upstream" | "downstream" | "adjacent_publishin
 export type EstimateMethod = "report_est" | "our_est" | "top_down" | "bottom_up" | "academic" | "filing";
 export type SourceType = "market_report" | "annual_report" | "academic_study" | "press" | "company_filing" | "internal_estimate" | "industry_body" | "company_website";
 export type Confidence = "low" | "medium" | "high";
+/** What a figure measures. Only services_spend is comparable with TNQ's revenue pool. */
+export type Measure = "services_spend" | "end_market" | "company_revenue" | "imputed_cost" | "broader_market";
+
+/** Bump when curated data changes, so syncValueChain updates existing databases. */
+export const VALUE_CHAIN_DATA_VERSION = 2;
 
 export interface SegmentSeed {
   code: string;
@@ -41,6 +46,8 @@ export interface SourceSeed {
   type: SourceType;
   quoted: string;
   usage: string;
+  /** Shown instead of a published date when the source gives only a month or a "last updated" date. */
+  dateNote?: string;
 }
 
 export interface EstimateSeed {
@@ -54,6 +61,8 @@ export interface EstimateSeed {
   confidence: Confidence;
   headline: boolean;
   note: string;
+  geography: string;
+  measure: Measure;
   sources: SourceSeed[];
 }
 
@@ -63,7 +72,7 @@ export interface PlayerSeed {
   /** Organisation name in the watchlist, when it differs from the player name. */
   org?: string;
   role: string;
-  sourceUrl: string;
+  sourceUrl: string | null;
   sourceTitle: string;
 }
 
@@ -144,6 +153,8 @@ const PEER_REVIEW_BUCKET = (segment: string, headline: boolean): EstimateSeed =>
   confidence: "low",
   headline,
   note: "TNQ working estimate from the market sizing exercise. The matrix does not split it by segment or state a year.",
+  geography: "Global",
+  measure: "services_spend",
   sources: [matrix(`${segment.toLowerCase()}-src-matrix`, segment === "U1" ? "Part of ~$0.25B peer review tech (est.)" : "Same bucket", "Headline size for this segment; shared with the other peer review segments.")],
 });
 
@@ -159,6 +170,8 @@ export const ESTIMATES: EstimateSeed[] = [
     confidence: "low",
     headline: true,
     note: "TNQ working estimate from the market sizing exercise; the year and method are not stated in the matrix.",
+    geography: "Global",
+    measure: "services_spend",
     sources: [matrix("c0-src-matrix", "~$1.0B (est.)", "Headline size for the core.")],
   },
   {
@@ -172,7 +185,9 @@ export const ESTIMATES: EstimateSeed[] = [
     confidence: "low",
     headline: false,
     note: "Much wider scope than journal production; shown for context only. Market report estimate, low reliability; figure from the public summary.",
-    sources: [{ key: "c0-src-360i", title: "Publication Support Services Market by Type (360iResearch)", publisher: "Research and Markets / 360iResearch", url: "https://www.researchandmarkets.com/reports/6013664/publication-support-services-market-type", publishedOn: "2026-01-01", accessedOn: ACCESSED, type: "market_report", quoted: "Valued at USD 2.11 billion in 2025, projected to reach USD 2.36 billion in 2026 and USD 4.89 billion by 2032 (CAGR 12.71%)", usage: "Context: upper bound for a much broader services market." }],
+    geography: "Global",
+    measure: "broader_market",
+    sources: [{ key: "c0-src-360i", title: "Publication Support Services Market by Type (360iResearch)", publisher: "Research and Markets / 360iResearch", url: "https://www.researchandmarkets.com/reports/6013664/publication-support-services-market-type", publishedOn: null, dateNote: "published Jan 2026", accessedOn: ACCESSED, type: "market_report", quoted: "Valued at USD 2.11 billion in 2025, projected to reach USD 2.36 billion in 2026 and USD 4.89 billion by 2032 (CAGR 12.71%)", usage: "Context: upper bound for a much broader services market." }],
   },
   {
     key: "c0-simba-st-publishing",
@@ -182,9 +197,11 @@ export const ESTIMATES: EstimateSeed[] = [
     year: 2024,
     scope: "Global scientific and technical publishing revenue (the publishers TNQ sells to, not the services market)",
     method: "report_est",
-    confidence: "medium",
+    confidence: "low",
     headline: false,
     note: "Customer revenue pool, not a services market. Shown to put the services estimate in proportion.",
+    geography: "Global",
+    measure: "end_market",
     sources: [{ key: "c0-src-simba", title: "Global Scientific & Technical Publishing, 6th Edition", publisher: "Simba Information (Freedonia Group)", url: "https://www.marketresearch.com/Simba-Information-Reports-v3481/Global-Scientific-Technical-Publishing-Edition-43998933", publishedOn: "2026-02-23", accessedOn: ACCESSED, type: "market_report", quoted: "Generated $13.5 billion in revenue in 2024, up 2.8% on 2023; forecast $15.3 billion by 2029 (CAGR 2.2%)", usage: "Context: size of the customer base's revenue." }],
   },
   PEER_REVIEW_BUCKET("U1", true),
@@ -199,7 +216,9 @@ export const ESTIMATES: EstimateSeed[] = [
     method: "academic",
     confidence: "medium",
     headline: false,
-    note: "Imputed value of reviewer time, not a market: nobody spends this on tools. The same paper's own survey gives US$1.1-1.7 billion a year. Never add it to market totals.",
+    note: "Imputed value of reviewer time, not a market: nobody spends this on tools. The paper builds on the 2021 Aczel et al. study of 2020 data. The same paper's own survey gives US$1.1-1.7 billion a year. Never add it to market totals.",
+    geography: "Global",
+    measure: "imputed_cost",
     sources: [{ key: "u2-src-leblanc", title: "Scientific sinkhole: estimating the cost of peer review based on survey data with snowball sampling", publisher: "Research Integrity and Peer Review (LeBlanc et al.)", url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC10122980", publishedOn: "2023-04-24", accessedOn: ACCESSED, type: "academic_study", quoted: "The global cost of peer-review was estimated at US$6 billion in 2020", usage: "Context: size of the problem, cited in the matrix as '~$6B hidden peer review cost'." }],
   },
   {
@@ -213,6 +232,8 @@ export const ESTIMATES: EstimateSeed[] = [
     confidence: "medium",
     headline: false,
     note: "Conservative alternative to the $6B figure. Imputed value of time, not a market.",
+    geography: "Global",
+    measure: "imputed_cost",
     sources: [{ key: "u2-src-leblanc-survey", title: "Scientific sinkhole: estimating the cost of peer review based on survey data with snowball sampling", publisher: "Research Integrity and Peer Review (LeBlanc et al.)", url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC10122980", publishedOn: "2023-04-24", accessedOn: ACCESSED, type: "academic_study", quoted: "US$1.1-1.7 billion for the scientific community per year", usage: "Context: conservative estimate of the problem's size." }],
   },
   PEER_REVIEW_BUCKET("U3", true),
@@ -227,6 +248,8 @@ export const ESTIMATES: EstimateSeed[] = [
     confidence: "low",
     headline: true,
     note: "TNQ working estimate from the market sizing exercise; the year is not stated.",
+    geography: "Global",
+    measure: "services_spend",
     sources: [matrix("u4-src-matrix", "~$0.6B (est.)", "Headline size for author services.")],
   },
   {
@@ -239,8 +262,10 @@ export const ESTIMATES: EstimateSeed[] = [
     method: "report_est",
     confidence: "low",
     headline: true,
-    note: "The only global STM-specific figure found. Market report estimate, low reliability; Wiley's reported AI revenue below is a hard anchor.",
-    sources: [{ key: "d4-src-straits", title: "AI Datasets and Licensing for Academic Research and Publishing Market", publisher: "Straits Research", url: "https://straitsresearch.com/report/ai-datasets-and-licensing-for-academic-research-and-publishing-market", publishedOn: "2026-08-24", accessedOn: ACCESSED, type: "market_report", quoted: "Valued at USD 462.32 million in 2025; USD 581.14 million in 2026; USD 3,622.10 million by 2034 (CAGR 25.7%)", usage: "Headline size for STM AI licensing." }],
+    note: "The only global STM-specific figure found. Market report estimate, low reliability; the reported AI revenue of Wiley and Taylor & Francis below are hard anchors.",
+    geography: "Global",
+    measure: "services_spend",
+    sources: [{ key: "d4-src-straits", title: "AI Datasets and Licensing for Academic Research and Publishing Market", publisher: "Straits Research", url: "https://straitsresearch.com/report/ai-datasets-and-licensing-for-academic-research-and-publishing-market", publishedOn: null, dateNote: "last updated 24 Aug 2026", accessedOn: ACCESSED, type: "market_report", quoted: "Valued at USD 462.32 million in 2025; USD 581.14 million in 2026; USD 3,622.10 million by 2034 (CAGR 25.7%)", usage: "Headline size for STM AI licensing." }],
   },
   {
     key: "d4-wiley-ai-revenue",
@@ -253,7 +278,24 @@ export const ESTIMATES: EstimateSeed[] = [
     confidence: "high",
     headline: false,
     note: "A reported result, not a market size. Useful as an anchor for how much a large STM publisher earns from AI deals.",
+    geography: "Global",
+    measure: "company_revenue",
     sources: [{ key: "d4-src-wiley", title: "Wiley fourth quarter and fiscal 2026 results", publisher: "John Wiley & Sons", url: "https://newsroom.wiley.com/press-releases/press-release-details/2026/Research-and-AI-Momentum-Record-Margins-and-Cash-Flow-Growth-Highlight-Wileys-Fourth-Quarter-and-Fiscal-2026-Results/default.aspx", publishedOn: "2026-06-16", accessedOn: ACCESSED, type: "company_filing", quoted: "Delivered $49 million of AI revenue (+23%) with recurring revenue rapidly scaling", usage: "Anchor: hard data point for STM AI licensing." }],
+  },
+  {
+    key: "d4-tandf-ai-revenue",
+    segment: "D4",
+    low: 75 * M,
+    high: 75 * M,
+    year: 2024,
+    scope: "One publisher group's expected AI partnership revenue (Informa / Taylor & Francis, 2024)",
+    method: "filing",
+    confidence: "medium",
+    headline: false,
+    note: "Company expectation reported by the trade press, not a market size. The source gives £58m ($75m).",
+    geography: "Global",
+    measure: "company_revenue",
+    sources: [{ key: "d4-src-tandf", title: "Taylor & Francis set to make $58m from AI in 2024 as it reveals second partnership", publisher: "The Bookseller", url: "https://thebookseller.com/news/taylor-francis-set-to-make-58m-from-ai-in-2024-as-it-reveals-second-partnership", publishedOn: null, accessedOn: ACCESSED, type: "press", quoted: "Informa expects to earn £58m ($75m) from Artificial Intelligence (AI) partnerships in 2024", usage: "Anchor: second hard data point for STM AI licensing." }],
   },
   {
     key: "d4-factmr-ai-licensing",
@@ -266,23 +308,12 @@ export const ESTIMATES: EstimateSeed[] = [
     confidence: "low",
     headline: false,
     note: "The figure the matrix cites. Correctly quoted, but it sizes all AI data licensing, so it overstates the STM opportunity. Low is 2025, high is 2026. Market report estimate, low reliability.",
+    geography: "Global",
+    measure: "broader_market",
     sources: [
       { key: "d4-src-factmr", title: "AI Training Data Licensing & Royalty Brokerage Services Market", publisher: "Fact.MR", url: "https://www.factmr.com/report/ai-training-data-licensing-and-royalty-brokerage-services-market", publishedOn: "2026-06-19", accessedOn: ACCESSED, type: "market_report", quoted: "USD 2.3 billion (2025), USD 3.0 billion (2026), forecast USD 45.0 billion by 2036 (CAGR 31.1%)", usage: "Context: general AI licensing; replaced as headline by the STM-specific figure." },
       matrix("d4-src-matrix", "~$2.3-3.0B AI data licensing (report est.)", "Shows where the matrix figure came from."),
     ],
-  },
-  {
-    key: "d4-technavio-academic-ai-licensing",
-    segment: "D4",
-    low: 155 * M,
-    high: 155 * M,
-    year: 2024,
-    scope: "AI datasets and licensing for academic research and publishing, United States only",
-    method: "report_est",
-    confidence: "low",
-    headline: false,
-    note: "US only. Market report estimate, low reliability. The report forecasts the global market to grow by USD 1.3 billion between 2024 and 2029 (CAGR 29.7%) but its public page gives no global base value.",
-    sources: [{ key: "d4-src-technavio", title: "AI Datasets and Licensing for Academic Research and Publishing Market 2025-2029", publisher: "Technavio", url: "https://www.technavio.com/report/ai-datasets-and-licensing-for-academic-research-and-publishing-market-industry-analysis", publishedOn: null, accessedOn: ACCESSED, type: "market_report", quoted: "US market valued at USD 155 million in 2024; global market forecast to increase by USD 1.3 billion at a CAGR of 29.7% between 2024 and 2029", usage: "Context: scholarly share of AI licensing." }],
   },
   {
     key: "d5-tnq-hosting",
@@ -295,6 +326,8 @@ export const ESTIMATES: EstimateSeed[] = [
     confidence: "low",
     headline: true,
     note: "TNQ working estimate from the market sizing exercise; the year is not stated.",
+    geography: "Global",
+    measure: "services_spend",
     sources: [matrix("d5-src-matrix", "~$0.4B (est.)", "Headline size for hosting platforms.")],
   },
   // Adjacencies. None of these were sized in the matrix; the figures below size the end market or the
@@ -303,14 +336,16 @@ export const ESTIMATES: EstimateSeed[] = [
     key: "l1-aap-university-presses",
     segment: "L1",
     low: 350 * M,
-    high: 1.75 * B,
+    high: 350 * M,
     year: 2024,
-    scope: "US publisher revenue: university presses (low) to university presses plus professional books (high). Publisher revenue, not services spend; US only",
+    scope: "US university press revenue (publisher revenue, not services spend; US only)",
     method: "report_est",
     confidence: "medium",
     headline: true,
-    note: "Industry body figures for the US only. Services spend is a fraction of publisher revenue. No global scholarly book figure was found on a public page.",
-    sources: [AAP_2024("l1-src-aap", "University Presses: $350 million; Professional Books: $1.4 billion (2024)", "Low = university presses; high = university presses plus professional books.")],
+    note: "Industry body figure for the US only. Commercial scholarly book publishers sit in other AAP categories, so this understates the segment. Services spend is a fraction of publisher revenue. No global scholarly book figure was found on a public page.",
+    geography: "US",
+    measure: "end_market",
+    sources: [AAP_2024("l1-src-aap", "University Presses increased 3.1% to $350 million (2024)", "End-market size for scholarly books.")],
   },
   {
     key: "l2-aap-education",
@@ -323,6 +358,8 @@ export const ESTIMATES: EstimateSeed[] = [
     confidence: "medium",
     headline: true,
     note: "End market for education publishers in the US. Excludes ed-tech platforms outside AAP reporting.",
+    geography: "US",
+    measure: "end_market",
     sources: [AAP_2024("l2-src-aap", "Higher Education Course Materials: $4.3 billion; PreK-12 Instructional Materials: $5.3 billion (2024)", "Low = higher education; high = higher education plus PreK-12.")],
   },
   {
@@ -336,6 +373,8 @@ export const ESTIMATES: EstimateSeed[] = [
     confidence: "medium",
     headline: true,
     note: "Large end market but production services are price-driven, as the matrix notes. Magazine publishing is not included.",
+    geography: "US",
+    measure: "end_market",
     sources: [AAP_2024("l3-src-aap", "Trade (consumer books): $21.2 billion (2024)", "Headline end market for trade publishing.")],
   },
   {
@@ -349,6 +388,8 @@ export const ESTIMATES: EstimateSeed[] = [
     confidence: "high",
     headline: true,
     note: "Reported by the US accreditor, so it is a measured figure, not a forecast. US accredited CME only.",
+    geography: "US",
+    measure: "end_market",
     sources: [{ key: "r1-src-accme", title: "ACCME Releases 2024 Data Report: Evolving Impact in a Shifting Landscape", publisher: "Accreditation Council for Continuing Medical Education (ACCME)", url: "https://accme.org/news/accme-releases-2024-data-report-evolving-impact-in-a-shifting-landscape/", publishedOn: "2025-06-30", accessedOn: ACCESSED, type: "industry_body", quoted: "Total reported income reached $3.7 billion, a record high; commercial support declined 5%", usage: "Headline size for medical education." }],
   },
   {
@@ -359,9 +400,11 @@ export const ESTIMATES: EstimateSeed[] = [
     year: 2025,
     scope: "Global medical writing market (regulatory, clinical and scientific writing for pharma and biotech)",
     method: "report_est",
-    confidence: "medium",
+    confidence: "low",
     headline: true,
     note: "Covers writing services; document structuring and XML for pharma are a part of it, not all of it. Paywalled report, figure from the public summary.",
+    geography: "Global",
+    measure: "services_spend",
     sources: [{ key: "r2-src-gvr", title: "Medical Writing Market Size, Share and Trends Report", publisher: "Grand View Research", url: "https://www.grandviewresearch.com/industry-analysis/medical-writing-market", publishedOn: null, accessedOn: ACCESSED, type: "market_report", quoted: "USD 5.1 billion in 2025; USD 5.6 billion in 2026; USD 11.1 billion by 2033 (CAGR 10.2%)", usage: "Headline size for pharma documents." }],
   },
   {
@@ -375,6 +418,8 @@ export const ESTIMATES: EstimateSeed[] = [
     confidence: "low",
     headline: true,
     note: "Covers only the legal part of this adjacency and is from 2022. The report's 31.4% yearly growth forecast looks aggressive; treat as a rough guide.",
+    geography: "Global",
+    measure: "services_spend",
     sources: [{ key: "r3-src-gvr", title: "Legal Process Outsourcing Market Size Report", publisher: "Grand View Research", url: "https://grandviewresearch.com/industry-analysis/legal-process-outsourcing-lpo-market", publishedOn: null, accessedOn: ACCESSED, type: "market_report", quoted: "USD 13.67 billion in 2022; forecast USD 117.89 billion by 2030 (CAGR 31.4%)", usage: "Headline size for the legal part of this adjacency." }],
   },
   {
@@ -388,6 +433,8 @@ export const ESTIMATES: EstimateSeed[] = [
     confidence: "low",
     headline: true,
     note: "Includes learning platforms such as SAP, Oracle and Docebo, so it overstates the content services TNQ could sell. No public figure for content development alone was found.",
+    geography: "Global",
+    measure: "broader_market",
     sources: [{ key: "r4-src-gvr", title: "Corporate E-learning Market Size Report", publisher: "Grand View Research", url: "https://www.grandviewresearch.com/industry-analysis/corporate-e-learning-market-report", publishedOn: null, accessedOn: ACCESSED, type: "market_report", quoted: "USD 104.3 billion in 2024; forecast USD 335.0 billion by 2030 (CAGR 21.7%)", usage: "Upper bound for corporate learning." }],
   },
   {
@@ -398,9 +445,11 @@ export const ESTIMATES: EstimateSeed[] = [
     year: 2025,
     scope: "Global knowledge process outsourcing (research, analytics, data and document services across industries)",
     method: "report_est",
-    confidence: "medium",
+    confidence: "low",
     headline: true,
     note: "Matches the matrix label 'very large'. Banking and data work sits with the Datamatics group rather than Lumina.",
+    geography: "Global",
+    measure: "broader_market",
     sources: [{ key: "r5-src-gvr", title: "Knowledge Process Outsourcing Market Size Report", publisher: "Grand View Research", url: "https://www.grandviewresearch.com/industry-analysis/knowledge-process-outsourcing-kpo-market", publishedOn: null, accessedOn: ACCESSED, type: "market_report", quoted: "USD 102.2 billion in 2025; USD 116.8 billion in 2026; forecast USD 275.4 billion by 2033 (CAGR 13.0%)", usage: "Headline size for enterprise data and analytics outsourcing." }],
   },
 ];
@@ -423,7 +472,9 @@ export const PLAYERS: PlayerSeed[] = [
   { segment: "C0", name: "Integra", role: "Journal production and editorial services", sourceUrl: "https://www.integranxt.com", sourceTitle: "Integra website" },
   { segment: "C0", name: "Newgen KnowledgeWorks", role: "Journal and book production services", sourceUrl: "https://www.newgenkw.com", sourceTitle: "Newgen KnowledgeWorks website" },
   { segment: "C0", name: "KGL", role: "Journal production, editorial and accessibility services", sourceUrl: "https://www.kwglobal.com", sourceTitle: "KGL website" },
-  { segment: "C0", name: "Kriyadocs", role: "Production workflow platform and services", sourceUrl: "https://www.kriyadocs.com", sourceTitle: "Kriyadocs website" },
+  { segment: "C0", name: "Cenveo Publisher Services", role: "Full-service journal production (for example Taylor & Francis global journal content)", sourceUrl: "https://prnewswire.com/news-releases/taylor--francis-group-awards-full-service-production-for-global-journal-content-to-cenveo-300624971.html", sourceTitle: "Taylor & Francis awards journal production to Cenveo" },
+  { segment: "C0", name: "Westchester Publishing Services", role: "Production services for scholarly publishers", sourceUrl: "https://www.westchesterpublishingservices.com/about-us/markets-we-serve/", sourceTitle: "Westchester: markets we serve" },
+  { segment: "C0", name: "Kriyadocs", role: "Production workflow platform and services (Exeter Premedia Services)", sourceUrl: "https://www.kriyadocs.com", sourceTitle: "Kriyadocs website" },
   // U1 Submission checks and decision support
   { segment: "U1", name: "ScholarOne (Silverchair)", org: "Silverchair", role: "Submission system with built-in checks; bought from Clarivate by Silverchair in 2024", sourceUrl: SK, sourceTitle: "Scholarly Kitchen: Silverchair buys ScholarOne from Clarivate" },
   { segment: "U1", name: "Editorial Manager (Aries Systems, Elsevier)", org: "Elsevier", role: "Submission system used by many societies and publishers", sourceUrl: "https://www.ariessys.com", sourceTitle: "Aries Systems website" },
@@ -433,7 +484,7 @@ export const PLAYERS: PlayerSeed[] = [
   { segment: "U2", name: "STM Integrity Hub", role: "Shared screening platform run by the STM association (paper mill and duplicate submission checks)", sourceUrl: "https://stm-assoc.org/stm-integrity-hub/", sourceTitle: "STM Integrity Hub" },
   { segment: "U2", name: "Proofig", role: "AI image integrity checks", sourceUrl: "https://blog.mdpi.com/2025/09/10/proofig-ai/", sourceTitle: "MDPI blog: Proofig AI" },
   { segment: "U2", name: "Imagetwin", role: "Image duplication and manipulation detection", sourceUrl: "https://timeshighereducation.com/news/new-tools-help-detect-fraudulent-images-scientific-papers", sourceTitle: "Times Higher Education: new tools help detect fraudulent images" },
-  { segment: "U2", name: "Clear Skies (Elsevier)", org: "Elsevier", role: "Paper mill and misconduct detection (Papermill Alarm, Oversight); acquired by Elsevier in Nov 2026 and folded into Check Integrity", sourceUrl: "https://www.elsevier.com/about/press-releases/elsevier-enhances-research-integrity-capabilities-with-clear-skies-acquisition", sourceTitle: "Elsevier: Clear Skies acquisition (13 Nov 2026)" },
+  { segment: "U2", name: "Clear Skies (Elsevier)", org: "Elsevier", role: "Paper mill and misconduct detection (Papermill Alarm, Oversight). Acquired by Elsevier on 13 Nov 2026; Oversight to be integrated into Check Integrity; existing customers still served", sourceUrl: "https://www.elsevier.com/about/press-releases/elsevier-enhances-research-integrity-capabilities-with-clear-skies-acquisition", sourceTitle: "Elsevier: Clear Skies acquisition (13 Nov 2026)" },
   { segment: "U2", name: "Crossref Similarity Check", org: "Crossref", role: "Text similarity checks (powered by Turnitin iThenticate) for Crossref members", sourceUrl: "https://www.crossref.org", sourceTitle: "Crossref website" },
   // U3 Peer review workflow
   { segment: "U3", name: "ScholarOne (Silverchair)", org: "Silverchair", role: "Peer review workflow system", sourceUrl: SK, sourceTitle: "Scholarly Kitchen: Silverchair buys ScholarOne from Clarivate" },
@@ -443,16 +494,19 @@ export const PLAYERS: PlayerSeed[] = [
   { segment: "U3", name: "Scholastica", role: "Peer review and publishing software for smaller journals", sourceUrl: "https://scholasticahq.com", sourceTitle: "Scholastica website" },
   // U4 Author services
   { segment: "U4", name: "Editage and Paperpal (Cactus)", org: "Cactus Communications", role: "Language editing, translation and AI writing assistant", sourceUrl: "https://ease.org.uk/editorial-services/editage-english-language-editing-translation-author-education-and-journal-support-services/", sourceTitle: "EASE: Editage editorial services" },
-  { segment: "U4", name: "AJE (MPS)", org: "MPS Limited", role: "Author editing services; bought from Springer Nature by MPS in 2024 for $8.4M", sourceUrl: "https://www.aje.com/publishers/", sourceTitle: "AJE for publishers" },
+  { segment: "U4", name: "AJE (MPS)", org: "MPS Limited", role: "Author editing services, now \"AJE Powered by MPS\". The TNQ matrix records MPS bought it from Springer Nature in 2024 for $8.4M", sourceUrl: "https://www.aje.com/publishers/", sourceTitle: "AJE for publishers" },
   { segment: "U4", name: "Enago (Crimson Interactive)", role: "Language editing and publication support", sourceUrl: "https://www.enago.com/publishers/about-us", sourceTitle: "Enago: who we are" },
+  { segment: "U4", name: "Charlesworth Author Services", role: "Language editing and publication support for researchers", sourceUrl: "https://www.cwauthors.com/about-us", sourceTitle: "Charlesworth Author Services: about" },
+  { segment: "U4", name: "Edanz", role: "Editing and publication support", sourceUrl: "https://www.researchandmarkets.com/reports/6013664/publication-support-services-market-type", sourceTitle: "360iResearch: publication support services key companies" },
   { segment: "U4", name: "Writefull (Digital Science)", org: "Writefull", role: "AI language feedback for academic writing", sourceUrl: "https://www.writefull.com", sourceTitle: "Writefull website" },
   // D1 Accessibility
   { segment: "D1", name: "KGL", role: "Accessibility remediation and guidance for publishers", sourceUrl: "https://www.kwglobal.com/wp-content/uploads/2024/09/Accessibility-for-Publishers-Updated-Edition.pdf", sourceTitle: "KGL: Accessibility for Publishers" },
-  { segment: "D1", name: "Cactus Communications", role: "Accessibility services and guidance for publishers", sourceUrl: "https://cactusglobal.com/media-center/navigating-accessibility-laws-and-standards-a-guide-for-publishers/", sourceTitle: "Cactus: Navigating accessibility laws and standards" },
-  { segment: "D1", name: "HighWire Press", role: "Accessibility compliance on hosted platforms", sourceUrl: "https://www.highwirepress.com/blog/accessibility-compliance-publishing-strategic-advantage/", sourceTitle: "HighWire: Accessibility compliance for publishers" },
+  { segment: "D1", name: "Benetech", role: "Global Certified Accessible: certifies publishers' EPUB workflows (Elsevier, Macmillan Learning, university presses)", sourceUrl: "https://benetech.org/work-area/content-services/", sourceTitle: "Benetech: Global Certified Accessible" },
+  { segment: "D1", name: "HighWire (MPS)", org: "HighWire Press", role: "Accessibility compliance on hosted platforms", sourceUrl: "https://www.highwirepress.com/blog/accessibility-compliance-publishing-strategic-advantage/", sourceTitle: "HighWire: Accessibility compliance for publishers" },
   { segment: "D1", name: "Straive", role: "Accessibility conversion as part of content services", sourceUrl: "https://www.straive.com", sourceTitle: "Straive website" },
   // D2 Repository deposit, metadata and enrichment
   { segment: "D2", name: "Crossref", role: "DOI and metadata registration for scholarly content", sourceUrl: "https://www.crossref.org", sourceTitle: "Crossref website" },
+  { segment: "D2", name: "PubMed Central (NLM)", role: "US National Library of Medicine full-text archive; deposit target for TNQ's PMC submissions", sourceUrl: "https://pmc.ncbi.nlm.nih.gov", sourceTitle: "PubMed Central" },
   { segment: "D2", name: "DataCite", role: "DOIs and metadata for datasets and other research outputs", sourceUrl: "https://datacite.org", sourceTitle: "DataCite website" },
   { segment: "D2", name: "ORCID", role: "Researcher identifiers linked to publication metadata", sourceUrl: "https://orcid.org", sourceTitle: "ORCID website" },
   { segment: "D2", name: "Straive", role: "Enrichment, taxonomies and metadata; entered via Scope e-Knowledge Center (2018)", sourceUrl: "https://www.straive.com", sourceTitle: "Straive website" },
@@ -460,16 +514,21 @@ export const PLAYERS: PlayerSeed[] = [
   { segment: "D3", name: "Digital Science (Dimensions, Altmetric)", org: "Digital Science", role: "Research database and attention analytics", sourceUrl: "https://www.dimensions.ai/products", sourceTitle: "Dimensions products" },
   { segment: "D3", name: "Clarivate (Web of Science, InCites, JCR)", org: "Clarivate", role: "Citation index, research analytics and journal metrics", sourceUrl: "https://clarivate.com/products/scientific-and-academic-research/research-analytics-evaluation-and-management-solutions/", sourceTitle: "Clarivate research analytics" },
   { segment: "D3", name: "Elsevier (Scopus, SciVal)", org: "Elsevier", role: "Citation database and research analytics", sourceUrl: "https://www.elsevier.com/products/scival/research-analytics", sourceTitle: "Elsevier SciVal research analytics" },
+  { segment: "D3", name: "Scholarly iQ", role: "COUNTER usage statistics and analytics for publishers", sourceUrl: "https://scholarlyiq.com/about/", sourceTitle: "Scholarly iQ: about" },
+  { segment: "D3", name: "ATC", role: "Usage and predictive analytics for publishers", sourceUrl: "https://www.atc.gr/usage-predictive-analytics-for-publishers/", sourceTitle: "ATC: usage analytics for publishers" },
   { segment: "D3", name: "OpenAlex", role: "Open index of scholarly works used for analytics", sourceUrl: "https://openalex.org", sourceTitle: "OpenAlex website" },
   // D4 Rights, licensing and AI licensing
   { segment: "D4", name: "Copyright Clearance Center", role: "RightsLink permissions and an AI Systems Training License", sourceUrl: "https://www.copyright.com/wp-content/uploads/2026/03/AISTL-Overview-Sheet.pdf", sourceTitle: "CCC: AI Systems Training License overview" },
-  { segment: "D4", name: "Human Native AI", role: "AI training data licensing marketplace", sourceUrl: "https://www.factmr.com/report/ai-training-data-licensing-and-royalty-brokerage-services-market", sourceTitle: "Fact.MR: key players in general AI training data licensing" },
-  { segment: "D4", name: "ProRata.ai", role: "Attribution and revenue sharing for content used by AI", sourceUrl: "https://www.factmr.com/report/ai-training-data-licensing-and-royalty-brokerage-services-market", sourceTitle: "Fact.MR: key players in general AI training data licensing" },
-  { segment: "D4", name: "TollBit", role: "Paid access for AI crawlers and agents", sourceUrl: "https://www.factmr.com/report/ai-training-data-licensing-and-royalty-brokerage-services-market", sourceTitle: "Fact.MR: key players in general AI training data licensing" },
+  { segment: "D4", name: "Wiley", role: "STM publisher licensing content to AI developers; $49M AI revenue in fiscal 2026", sourceUrl: "https://newsroom.wiley.com/press-releases/press-release-details/2026/Research-and-AI-Momentum-Record-Margins-and-Cash-Flow-Growth-Highlight-Wileys-Fourth-Quarter-and-Fiscal-2026-Results/default.aspx", sourceTitle: "Wiley fiscal 2026 results" },
+  { segment: "D4", name: "Taylor & Francis", role: "STM publisher licensing content to AI developers; expected $75M from AI partnerships in 2024", sourceUrl: "https://thebookseller.com/news/taylor-francis-set-to-make-58m-from-ai-in-2024-as-it-reveals-second-partnership", sourceTitle: "The Bookseller: Taylor & Francis AI revenue" },
+  { segment: "D4", name: "Human Native AI", role: "General AI licensing: AI training data licensing marketplace", sourceUrl: "https://www.factmr.com/report/ai-training-data-licensing-and-royalty-brokerage-services-market", sourceTitle: "Fact.MR: key players in general AI training data licensing" },
+  { segment: "D4", name: "ProRata.ai", role: "General AI licensing: Attribution and revenue sharing for content used by AI", sourceUrl: "https://www.factmr.com/report/ai-training-data-licensing-and-royalty-brokerage-services-market", sourceTitle: "Fact.MR: key players in general AI training data licensing" },
+  { segment: "D4", name: "TollBit", role: "General AI licensing: Paid access for AI crawlers and agents", sourceUrl: "https://www.factmr.com/report/ai-training-data-licensing-and-royalty-brokerage-services-market", sourceTitle: "Fact.MR: key players in general AI training data licensing" },
   // D5+ Hosting platforms
-  { segment: "D5+", name: "Atypon (Wiley)", org: "Wiley", role: "Literatum hosting platform", sourceUrl: "https://www.researchinformation.info/tech-focus/tech-focus-publishing-platforms/", sourceTitle: "Research Information: publishing platforms" },
+  { segment: "D5+", name: "Atypon (Wiley)", org: "Wiley", role: "Literatum hosting platform; owned by Wiley since 2016", sourceUrl: "https://atypon.com/about-us/atypon-ownership", sourceTitle: "Atypon: ownership" },
   { segment: "D5+", name: "Silverchair", role: "Hosting platform; added ScholarOne in 2024", sourceUrl: SK, sourceTitle: "Scholarly Kitchen: Silverchair buys ScholarOne from Clarivate" },
-  { segment: "D5+", name: "HighWire Press (MPS)", org: "HighWire Press", role: "Hosting platform; acquired by MPS in 2020", sourceUrl: "https://www.mpslimited.com/press/mps-completes-acquisition-of-highwire-press-to-accelerate-platform-business/", sourceTitle: "MPS completes acquisition of HighWire Press" },
+  { segment: "D5+", name: "HighWire (MPS)", org: "HighWire Press", role: "Hosting platform; acquired by MPS in 2020", sourceUrl: "https://www.mpslimited.com/press/mps-completes-acquisition-of-highwire-press-to-accelerate-platform-business/", sourceTitle: "MPS completes acquisition of HighWire Press" },
+  { segment: "D5+", name: "Ingenta", role: "Ingenta Edify and Ingenta Connect content platforms", sourceUrl: "https://www.ingenta.com/products/content-management/ingenta-edify/", sourceTitle: "Ingenta Edify" },
   { segment: "D5+", name: "Scholastica", role: "Hosting for smaller and open access journals", sourceUrl: "https://scholasticahq.com", sourceTitle: "Scholastica website" },
   // Adjacencies
   { segment: "L1", name: "Lumina Datamatics", role: "Books and digital publishing services; Lumina's core business", sourceUrl: "https://luminad.com", sourceTitle: "Lumina Datamatics website" },
@@ -484,9 +543,9 @@ export const PLAYERS: PlayerSeed[] = [
   { segment: "L3", name: "Aptara", role: "Content production for trade and professional publishers", sourceUrl: "https://www.aptaracorp.com", sourceTitle: "Aptara website" },
   { segment: "L3", name: "Straive", role: "Content production across publishing segments", sourceUrl: "https://www.straive.com", sourceTitle: "Straive website" },
   { segment: "L3", name: "Newgen KnowledgeWorks", role: "Production services for trade and professional publishers", sourceUrl: "https://www.newgenkw.com", sourceTitle: "Newgen KnowledgeWorks website" },
-  { segment: "R1", name: "MPS Limited (Unbound Medicine)", org: "MPS Limited", role: "Healthcare knowledge and learning; bought Unbound Medicine in 2026 for $16.5M", sourceUrl: "https://www.mpslimited.com/highwire-faqs/", sourceTitle: "MPS acquires Unbound Medicine" },
+  { segment: "R1", name: "MPS Limited (Unbound Medicine)", org: "MPS Limited", role: "Healthcare knowledge and learning; bought Unbound Medicine (announced 12 Feb 2026; $16.5M per the TNQ matrix)", sourceUrl: "https://www.mpslimited.com/press/mps-acquires-unbound-medicine-expands-into-healthcare-knowledge-management/", sourceTitle: "MPS acquires Unbound Medicine" },
+  { segment: "R1", name: "Medscape Education (WebMD)", role: "Accredited continuing medical education provider", sourceUrl: "https://help.medscape.com/hc/en-us/articles/360010468592-About-Medscape-Education", sourceTitle: "About Medscape Education" },
   { segment: "R1", name: "Wolters Kluwer", role: "Clinical and medical education content (Ovid, Lippincott)", sourceUrl: "https://www.wolterskluwer.com", sourceTitle: "Wolters Kluwer website" },
-  { segment: "R1", name: "Straive", role: "Healthcare outsourcing before 2013 (CyMed, Springfield)", sourceUrl: "https://www.straive.com", sourceTitle: "Straive website" },
   { segment: "R2", name: "IQVIA", role: "Regulatory and clinical writing for pharma", sourceUrl: "https://www.grandviewresearch.com/industry-analysis/medical-writing-market", sourceTitle: "Grand View Research: medical writing key companies" },
   { segment: "R2", name: "Parexel", role: "Regulatory and medical writing", sourceUrl: "https://www.grandviewresearch.com/industry-analysis/medical-writing-market", sourceTitle: "Grand View Research: medical writing key companies" },
   { segment: "R2", name: "Freyr", role: "Regulatory affairs and medical writing services", sourceUrl: "https://www.grandviewresearch.com/industry-analysis/medical-writing-market", sourceTitle: "Grand View Research: medical writing key companies" },
@@ -530,3 +589,18 @@ export const PEER_MOVES: PeerMoveSeed[] = [
 ];
 
 export const PEER_MOVES_SOURCE = "TNQ Adjacency Matrix, Peer Paths sheet (from MPS FY26 annual report and results, Datamatics FY26 annual report, deal disclosures and press reports)";
+
+export const PLAYER_SELECTION_RULE =
+  "Key players are curated by the product team from the TNQ Adjacency Matrix and public sources: the largest or most cited providers for each piece, current owners shown in brackets. Each links to the page that supports its role. Checked 15 Dec 2026.";
+
+/** Default reliability by source type: paid market report summaries and internal estimates are low. */
+export const RELIABILITY_BY_TYPE: Record<SourceType, Confidence> = {
+  market_report: "low",
+  internal_estimate: "low",
+  press: "medium",
+  company_website: "medium",
+  academic_study: "high",
+  industry_body: "high",
+  annual_report: "high",
+  company_filing: "high",
+};

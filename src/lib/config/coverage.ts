@@ -99,12 +99,9 @@ export async function ensureDefaults(db: Db, log: (m: string) => void = console.
       await seedDefaults(db);
       log("[defaults] seeded default organisations, sources and watchlists");
     }
-    // Existing databases get the curated value chain once (idempotent; never overwrites edits).
-    const segments = (await db.query<{ n: number }>("select count(*)::int as n from value_chain_segments")).rows[0].n;
-    if (segments === 0) {
-      await seedValueChain(db);
-      log("[defaults] seeded the STM value chain, market sizes and sources");
-    }
+    // Curated value chain data: loads or updates when data.ts carries a newer version.
+    const vc = await seedValueChain(db);
+    if (vc.applied) log(`[defaults] loaded STM value chain data v${vc.version} (segments, market sizes, sources, players)`);
     const r = await applyCoverageProfile(db);
     if (r.applied) {
       log(`[defaults] applied coverage profile v${r.version} (STM focus): paused ${r.changes.sourcesPaused} general-technology feeds, unwatched ${r.changes.organisationsUnwatched} organisations, updated ${r.changes.settingsUpdated.join(", ")}`);

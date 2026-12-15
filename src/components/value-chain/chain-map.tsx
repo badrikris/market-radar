@@ -1,12 +1,15 @@
 import { ArrowDown, ArrowUp } from "lucide-react";
 import type { VcSegment } from "@/lib/value-chain/queries";
-import { formatUsdRange, segmentAnchor } from "@/lib/value-chain/format";
+import { formatUsdRange, segmentAnchor, sizeQualifier } from "@/lib/value-chain/format";
 import { cn } from "@/lib/utils";
 
 /** Overview of the adjacency map: the value chain runs top (authors) to bottom (readers and AI); adjacencies sit either side of the core. */
 
 function Cell({ s, core, shared }: { s: VcSegment; core?: boolean; shared?: boolean }) {
   const size = s.headline ? formatUsdRange(s.headline.low_usd, s.headline.high_usd) : null;
+  const qualifier = s.headline ? sizeQualifier(s.headline) : null;
+  // Adjacency sizes are end markets or whole markets, so they are shown lighter than services estimates.
+  const context = s.kind === "adjacency" || (s.headline && s.headline.measure !== "services_spend");
   return (
     <a
       href={`#${encodeURIComponent(segmentAnchor(s.code))}`}
@@ -18,9 +21,10 @@ function Cell({ s, core, shared }: { s: VcSegment; core?: boolean; shared?: bool
     >
       <span className="flex items-baseline justify-between gap-2">
         <span className="font-mono text-[11px] font-semibold text-brand-700 dark:text-brand">{s.code}</span>
-        <span className="text-xs font-semibold tabular-nums">
+        <span className={cn("text-right text-xs tabular-nums", context ? "font-normal text-muted" : "font-semibold")}>
           {size ?? <span className="font-normal text-muted">Not sized</span>}
-          {size && shared ? <span className="font-normal text-muted" title="One estimate shared with other segments; do not add them together"> shared</span> : null}
+          {qualifier ? <span className="font-normal text-muted"> {qualifier}</span> : null}
+          {size && shared ? <span className="font-normal text-muted" title="One estimate shared with other segments; do not add them together"> · shared</span> : null}
         </span>
       </span>
       <span className="mt-0.5 block text-xs leading-snug">{s.name}</span>
@@ -66,7 +70,7 @@ export function ChainMap({ segments }: { segments: VcSegment[] }) {
           {right.map((s) => <Cell key={s.code} s={s} shared={shared.has(s.code)} />)}
         </div>
       </div>
-      <p className="mt-3 text-xs text-muted">Solid border: TNQ already has a foothold. Dashed: new for TNQ. Sizes are each segment&apos;s headline figure. Scopes and years differ, so read the card before comparing, and do not add figures marked shared.</p>
+      <p className="mt-3 text-xs text-muted">Solid border: TNQ already has a foothold. Dashed: new for TNQ. Bold sizes are services markets (est. = TNQ working estimate). Grey sizes on the sides are end markets or whole markets, often US only, so they are not TNQ&apos;s addressable spend and are not comparable with the value chain. Do not add figures marked shared.</p>
     </nav>
   );
 }

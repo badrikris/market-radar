@@ -35,6 +35,17 @@ describe("value chain data", () => {
     for (const m of PEER_MOVES) for (const c of m.codes) expect(codes.has(c), `${m.company} ${c}`).toBe(true);
   });
 
+  it("does not carry the unverified Technavio figure or the summed L1 range", () => {
+    expect(ESTIMATES.some((e) => e.key.includes("technavio"))).toBe(false);
+    const l1 = ESTIMATES.find((e) => e.segment === "L1")!;
+    expect(l1.low).toBe(l1.high);
+  });
+
+  it("marks every adjacency size as end market or broader market unless it is a services market", () => {
+    const adj = new Set(SEGMENTS.filter((s) => s.kind === "adjacency").map((s) => s.code));
+    for (const e of ESTIMATES.filter((x) => adj.has(x.segment))) expect(e.geography, e.key).toBeTruthy();
+  });
+
   it("labels the general AI licensing figure as general, not the STM headline", () => {
     const factmr = ESTIMATES.find((e) => e.key === "d4-factmr-ai-licensing")!;
     expect(factmr.headline).toBe(false);
@@ -65,10 +76,10 @@ describe("value chain formatting", () => {
     expect(isStale(null, now)).toBe(false);
   });
 
-  it("prefers the marked headline, else the highest confidence", () => {
-    const e = (id: string, confidence: VcEstimate["confidence"], is_headline = false): VcEstimate => ({ id, low_usd: 1, high_usd: 1, year: 2025, scope: "", method: "report_est", confidence, is_headline, note: null, sources: [] });
+  it("uses only the marked headline, never promotes a context figure", () => {
+    const e = (id: string, confidence: VcEstimate["confidence"], is_headline = false): VcEstimate => ({ id, low_usd: 1, high_usd: 1, year: 2025, scope: "", method: "report_est", confidence, is_headline, note: null, geography: "Global", measure: "services_spend", sources: [] });
     expect(pickHeadline([e("a", "high"), e("b", "low", true)])?.id).toBe("b");
-    expect(pickHeadline([e("a", "low"), e("b", "high")])?.id).toBe("b");
+    expect(pickHeadline([e("a", "low"), e("b", "high")])).toBeNull();
     expect(pickHeadline([])).toBeNull();
   });
 });
@@ -86,11 +97,20 @@ describe("value chain seed and query", () => {
     await db.close();
   });
 
-  it("does not overwrite an admin edit on reseed", async () => {
+  it("updates curated rows on a version bump, removes dropped ones and keeps person-owned rows", async () => {
     const db = await testDb();
-    await db.query("update value_chain_segments set name = 'Edited' where code = 'C0'");
-    await seedValueChain(db);
-    expect((await db.query<{ name: string }>("select name from value_chain_segments where code = 'C0'")).rows[0].name).toBe("Edited");
+    expect((await seedValueChain(db)).applied).toBe(false); // already at the current version
+    await db.query("update market_size_estimates set low_usd = 1 where seed_key = 'c0-tnq-journal-production'");
+    await db.query("update market_size_estimates set origin = 'person', note = 'mine' where seed_key = 'u4-tnq-author-services'");
+    await db.query("insert into market_size_estimates(seed_key, segment_code, low_usd, high_usd, scope, method) values ('old-figure', 'D1', 1, 1, 'old', 'report_est')");
+    await db.query("insert into value_chain_players(segment_code, name, role) values ('C0', 'Added by a person', 'x')");
+    await db.query("update value_chain_meta set value = '1'");
+    expect((await seedValueChain(db)).applied).toBe(true);
+    const one = async (q: string) => (await db.query<Record<string, unknown>>(q)).rows[0];
+    expect(Number((await one("select low_usd from market_size_estimates where seed_key = 'c0-tnq-journal-production'"))!.low_usd)).toBe(1e9);
+    expect((await one("select note from market_size_estimates where seed_key = 'u4-tnq-author-services'"))!.note).toBe("mine");
+    expect(await one("select 1 from market_size_estimates where seed_key = 'old-figure'")).toBeUndefined();
+    expect(await one("select 1 from value_chain_players where name = 'Added by a person'")).toBeTruthy();
     await db.close();
   });
 
@@ -104,6 +124,9 @@ describe("value chain seed and query", () => {
     expect(by.C0.headline?.sources[0].url).toBeNull();
     expect(by.D4.headline?.sources[0].url).toMatch(/^https:\/\/straitsresearch\.com/);
     expect(by.D1.estimates).toHaveLength(0);
+    expect(by.D4.headline?.sources[0].date_note).toBe("last updated 24 Aug 2026");
+    expect(by.D4.headline?.sources[0].reliability).toBe("low");
+    expect(by["R4+"].headline?.measure).toBe("broader_market");
     expect(by.D1.sizing_gap).toMatch(/Not sized/);
     expect(by["D5+"].peer_moves.some((m) => m.company === "MPS")).toBe(true);
     expect(by.C0.players.find((p) => p.name === "Straive")?.source_url).toBeNull();

@@ -59,3 +59,24 @@ export const segmentAnchor = (code: string) => `seg-${code}`;
 export function isStale(year: number | null, now = new Date()) {
   return year !== null && now.getFullYear() - year > 3;
 }
+
+export const MEASURE_LABEL: Record<string, string> = {
+  services_spend: "Services market",
+  end_market: "End market",
+  company_revenue: "One company's revenue",
+  imputed_cost: "Imputed cost, not a market",
+  broader_market: "Broader market",
+};
+
+/** Short qualifier for the map: "est." for TNQ estimates; geography and measure when the figure is not a global services market. */
+export function sizeQualifier(e: { method: string; measure: string; geography: string | null }): string | null {
+  const parts: string[] = [];
+  if (e.method === "our_est") parts.push("est.");
+  if (e.geography && e.geography !== "Global") parts.push(e.geography);
+  if (e.measure === "end_market") parts.push("end market");
+  if (e.measure === "broader_market") parts.push("whole market");
+  return parts.length ? parts.join(" · ") : null;
+}
+
+/** Paid market report summaries carry a visible low-reliability flag. */
+export const isLowReliabilityReport = (sources: { source_type: string }[]) => sources.some((s) => s.source_type === "market_report");

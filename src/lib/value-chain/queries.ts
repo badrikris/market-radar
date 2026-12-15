@@ -1,6 +1,6 @@
 import type { Db } from "@/lib/db/types";
 import { safeExternalHref } from "@/lib/security/url-safety";
-import { SIZING_GAPS, type Confidence, type Direction, type EstimateMethod, type SegmentKind, type SourceType } from "./data";
+import { SIZING_GAPS, type Confidence, type Direction, type EstimateMethod, type Measure, type SegmentKind, type SourceType } from "./data";
 
 export interface VcSource {
   id: string;
@@ -13,6 +13,8 @@ export interface VcSource {
   source_type: SourceType;
   quoted_figure: string | null;
   usage_note: string | null;
+  date_note: string | null;
+  reliability: Confidence | null;
 }
 
 export interface VcEstimate {
@@ -25,6 +27,8 @@ export interface VcEstimate {
   confidence: Confidence;
   is_headline: boolean;
   note: string | null;
+  geography: string | null;
+  measure: Measure;
   sources: VcSource[];
 }
 
@@ -69,10 +73,9 @@ export interface VcSegment {
 const num = (v: unknown) => (v === null || v === undefined ? null : Number(v));
 const day = (v: unknown) => (v === null || v === undefined ? null : v instanceof Date ? v.toISOString().slice(0, 10) : String(v).slice(0, 10));
 
-/** Picks the estimate shown as a segment's size: the headline if marked, else the highest-confidence accepted one. */
+/** The estimate shown as a segment's size: only one a person marked as headline. Context figures never get promoted. */
 export function pickHeadline(estimates: VcEstimate[]): VcEstimate | null {
-  const rank = { high: 3, medium: 2, low: 1 } as const;
-  return estimates.find((e) => e.is_headline) ?? [...estimates].sort((a, b) => rank[b.confidence] - rank[a.confidence])[0] ?? null;
+  return estimates.find((e) => e.is_headline) ?? null;
 }
 
 /** All segments with accepted estimates, their sources, players and peer moves. Links are sanitised here. */
@@ -82,10 +85,10 @@ export async function getValueChain(db: Db): Promise<VcSegment[]> {
       "select code, name, kind, direction, steps_from_core, description, tnq_base, fit, priority_score, foothold, notes, size_label from value_chain_segments order by sort_order, code",
     ),
     db.query<Record<string, unknown>>(
-      "select id, segment_code, low_usd, high_usd, year, scope, method, confidence, is_headline, note from market_size_estimates where review_status = 'accepted' order by is_headline desc, created_at",
+      "select id, segment_code, low_usd, high_usd, year, scope, method, confidence, is_headline, note, geography, measure from market_size_estimates where review_status = 'accepted' order by is_headline desc, created_at",
     ),
     db.query<Record<string, unknown>>(
-      "select id, estimate_id, segment_code, title, publisher, url, published_on, accessed_on, source_type, quoted_figure, usage_note from market_size_sources order by created_at",
+      "select id, estimate_id, segment_code, title, publisher, url, published_on, accessed_on, source_type, quoted_figure, usage_note, date_note, reliability from market_size_sources order by created_at",
     ),
     db.query<Record<string, unknown>>(
       "select p.id, p.segment_code, p.name, p.role, p.organisation_id, o.slug as organisation_slug, p.source_url, p.source_title from value_chain_players p left join organisations o on o.id = p.organisation_id order by p.sort_order, p.name",
@@ -108,6 +111,8 @@ export async function getValueChain(db: Db): Promise<VcSegment[]> {
       source_type: s.source_type as SourceType,
       quoted_figure: (s.quoted_figure as string | null) ?? null,
       usage_note: (s.usage_note as string | null) ?? null,
+      date_note: (s.date_note as string | null) ?? null,
+      reliability: (s.reliability as Confidence | null) ?? null,
     };
     if (!src.estimate_id) continue;
     sourcesByEstimate.set(src.estimate_id, [...(sourcesByEstimate.get(src.estimate_id) ?? []), src]);
@@ -125,6 +130,8 @@ export async function getValueChain(db: Db): Promise<VcSegment[]> {
       confidence: e.confidence as Confidence,
       is_headline: !!e.is_headline,
       note: (e.note as string | null) ?? null,
+      geography: (e.geography as string | null) ?? null,
+      measure: (e.measure as Measure) ?? "services_spend",
       sources: sourcesByEstimate.get(String(e.id)) ?? [],
     };
     const code = String(e.segment_code);
@@ -156,7 +163,7 @@ export async function getValueChain(db: Db): Promise<VcSegment[]> {
       estimates,
       players: playersBySeg.get(s.code) ?? [],
       peer_moves: moves.rows.filter((m) => m.codes.includes(s.code)).map(({ company, period, move, how, value_marker }) => ({ company, period, move, how, value_marker })),
-      sizing_gap: estimates.length ? null : (SIZING_GAPS[s.code] ?? "Not sized yet."),
+      sizing_gap: estimates.some((e) => e.is_headline) ? null : (SIZING_GAPS[s.code] ?? "Not sized yet."),
     };
   });
 }
