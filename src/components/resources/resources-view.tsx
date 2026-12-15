@@ -21,7 +21,7 @@ const typeLabel = (t: string) => SOURCE_TYPE_LABEL[t as SourceType] ?? t;
 
 function estimateText(e: ResourceEstimate) {
   const size = formatUsd(e.low_usd, e.high_usd);
-  return [size ?? "Size not stated", e.year ? `(${e.year})` : null, e.method ? `· ${METHOD_LABEL[e.method] ?? e.method}` : null].filter(Boolean).join(" ");
+  return [size ?? "Size not stated", e.year ? `(${e.year})` : null, e.method ? `· ${METHOD_LABEL[e.method] ?? e.method}` : null, e.confidence ? `· ${e.confidence} confidence` : null].filter(Boolean).join(" ");
 }
 
 const selectCls = "h-9 rounded-md border border-border bg-surface px-2 text-sm focus:border-brand focus:outline-none focus-visible:ring-2 focus-visible:ring-brand/40";
@@ -114,7 +114,10 @@ function Group({ g }: { g: ResourceGroup }) {
           {g.segment.name}
           {g.segment.kind === "adjacency" ? <Badge className="ml-2 align-middle">Adjacency</Badge> : null}
         </h2>
-        <span className="text-xs text-muted">{g.sources.length} {g.sources.length === 1 ? "source" : "sources"}</span>
+        <span className="flex items-baseline gap-3 text-xs text-muted">
+          {g.sources.length} {g.sources.length === 1 ? "source" : "sources"}
+          <Link href={`/value-chain#${encodeURIComponent(`seg-${g.segment.code}`)}`} className="text-brand-700 underline-offset-2 hover:underline dark:text-brand">View on value chain</Link>
+        </span>
       </header>
       {headline ? <p className="mt-1 text-sm text-muted">Market size: <span className="text-fg">{estimateText(headline)}</span>{headline.scope ? ` · ${headline.scope}` : ""}</p> : null}
       {g.unsourcedEstimates.length ? (
@@ -158,7 +161,7 @@ export function ResourcesView({ data, segmentOptions, filter }: { data: Resource
           {data.groups.length > 1 ? (
             <nav aria-label="Segments" className="flex flex-wrap gap-1.5">
               {data.groups.map((g) => (
-                <a key={g.segment.code} href={`#seg-${g.segment.code}`} className="rounded-md border border-border px-2 py-1 text-xs text-muted hover:border-brand hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40">
+                <a key={g.segment.code} href={`#${encodeURIComponent(`seg-${g.segment.code}`)}`} className="rounded-md border border-border px-2 py-1 text-xs text-muted hover:border-brand hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40">
                   {g.segment.code} · {g.segment.name}
                 </a>
               ))}

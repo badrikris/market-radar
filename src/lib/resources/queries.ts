@@ -43,6 +43,7 @@ export interface ResourceEstimate {
   scope: string | null;
   method: string | null;
   is_headline: boolean;
+  confidence: "low" | "medium" | "high" | null;
 }
 
 export interface ResourceSource {
@@ -135,11 +136,23 @@ async function tablesExist(db: Db): Promise<boolean> {
   return r.rows[0]?.n === 3;
 }
 
+async function estimateColumns(db: Db): Promise<Set<string>> {
+  const r = await db.query<{ column_name: string }>(
+    "select column_name from information_schema.columns where table_schema = current_schema() and table_name = 'market_size_estimates' and column_name in ('confidence','review_status')",
+  );
+  return new Set(r.rows.map((x) => x.column_name));
+}
+
 export async function getResourcesPage(db: Db, filter: ResourceFilter = {}): Promise<ResourcesPage> {
   if (!(await tablesExist(db))) return { available: false, groups: [], totals: { sources: 0, segmentsWithSources: 0, withoutLink: 0, internalOnly: 0, unsourcedEstimates: 0, byType: {} } };
+  const cols = await estimateColumns(db);
+  // Only accepted estimates are shown; proposed or rejected sizes and their sources stay off the page.
+  const accepted = cols.has("review_status") ? " where review_status = 'accepted'" : "";
   const [seg, est, src] = await Promise.all([
     db.query<ResourceSegment>("select code, name, kind, direction, sort_order from value_chain_segments"),
-    db.query<Record<string, unknown>>("select id, segment_code, low_usd, high_usd, year, scope, method, is_headline from market_size_estimates"),
+    db.query<Record<string, unknown>>(
+      `select id, segment_code, low_usd, high_usd, year, scope, method, is_headline, ${cols.has("confidence") ? "confidence" : "null as confidence"} from market_size_estimates${accepted}`,
+    ),
     db.query<Record<string, unknown>>(
       "select id, estimate_id, segment_code, title, publisher, url, published_on, accessed_on, source_type, quoted_figure, usage_note from market_size_sources",
     ),
@@ -153,8 +166,12 @@ export async function getResourcesPage(db: Db, filter: ResourceFilter = {}): Pro
     scope: (r.scope as string) ?? null,
     method: (r.method as string) ?? null,
     is_headline: !!r.is_headline,
+    confidence: r.confidence === "low" || r.confidence === "medium" || r.confidence === "high" ? r.confidence : null,
   }));
-  const sources: ResourceSource[] = src.rows.map((r) => ({
+  const shown = new Set(estimates.map((e) => e.id));
+  const sources: ResourceSource[] = src.rows
+    .filter((r) => !r.estimate_id || shown.has(String(r.estimate_id)))
+    .map((r) => ({
     id: String(r.id),
     estimate_id: r.estimate_id ? String(r.estimate_id) : null,
     segment_code: String(r.segment_code),

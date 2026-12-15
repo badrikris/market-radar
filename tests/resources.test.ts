@@ -3,7 +3,7 @@ import { testDb } from "./helpers";
 import { formatUsd, getResourcesPage, groupResources, type ResourceEstimate, type ResourceSegment, type ResourceSource } from "@/lib/resources/queries";
 
 const seg = (code: string, kind: "value_chain" | "adjacency", sort_order: number): ResourceSegment => ({ code, name: `Segment ${code}`, kind, direction: null, sort_order });
-const est = (id: string, segment_code: string, extra: Partial<ResourceEstimate> = {}): ResourceEstimate => ({ id, segment_code, low_usd: 9e8, high_usd: 1.1e9, year: 2025, scope: null, method: "our_est", is_headline: true, ...extra });
+const est = (id: string, segment_code: string, extra: Partial<ResourceEstimate> = {}): ResourceEstimate => ({ id, segment_code, low_usd: 9e8, high_usd: 1.1e9, year: 2025, scope: null, method: "our_est", is_headline: true, confidence: null, ...extra });
 const src = (id: string, segment_code: string, extra: Partial<ResourceSource> = {}): ResourceSource => ({
   id,
   segment_code,
@@ -96,6 +96,22 @@ describe("getResourcesPage", () => {
     expect(page.groups).toHaveLength(1);
     const s = page.groups[0].sources[0];
     expect(s).toMatchObject({ title: "AI training data licensing market", published_on: "2025-01-15", accessed_on: null, source_type: "market_report" });
-    expect(s.estimate).toMatchObject({ low_usd: 2.3e9, high_usd: 3e9, year: 2025 });
+    expect(s.estimate).toMatchObject({ low_usd: 2.3e9, high_usd: 3e9, year: 2025, confidence: null });
+  });
+
+  it("shows only accepted estimates and their sources when the table tracks review status", async () => {
+    const db = await testDb({ seed: false });
+    await db.exec(`
+      create table value_chain_segments (code text primary key, name text not null, kind text not null, direction text, sort_order int not null default 0);
+      create table market_size_estimates (id uuid primary key default gen_random_uuid(), segment_code text not null, low_usd numeric, high_usd numeric, year int, scope text, method text, is_headline boolean not null default false, confidence text, review_status text not null default 'proposed');
+      create table market_size_sources (id uuid primary key default gen_random_uuid(), estimate_id uuid, segment_code text not null, title text not null, publisher text, url text, published_on date, accessed_on date, source_type text not null, quoted_figure text, usage_note text);
+      insert into value_chain_segments(code, name, kind) values ('D5+','Hosting and content platforms','adjacency');
+    `);
+    const ok = await db.query<{ id: string }>("insert into market_size_estimates(segment_code, low_usd, high_usd, confidence, review_status) values ('D5+', 4e8, 4e8, 'medium', 'accepted') returning id");
+    const no = await db.query<{ id: string }>("insert into market_size_estimates(segment_code, low_usd, high_usd, review_status) values ('D5+', 9e9, 9e9, 'proposed') returning id");
+    await db.query("insert into market_size_sources(estimate_id, segment_code, title, source_type) values ($1,'D5+','Accepted source','press'), ($2,'D5+','Proposed source','press')", [ok.rows[0].id, no.rows[0].id]);
+    const page = await getResourcesPage(db);
+    expect(page.groups[0].estimates.map((e) => e.confidence)).toEqual(["medium"]);
+    expect(page.groups[0].sources.map((s) => s.title)).toEqual(["Accepted source"]);
   });
 });
