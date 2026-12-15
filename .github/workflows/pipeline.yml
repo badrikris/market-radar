@@ -18,7 +18,7 @@ on:
         type: string
         required: false
       pieces:
-        description: "Pieces to run, comma-separated (optional; empty runs every piece). For example feed,value_chain"
+        description: "Pieces to run, comma-separated, for example value_chain. Empty runs every built piece, including the market feed"
         type: string
         required: false
 

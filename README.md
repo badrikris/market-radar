@@ -86,7 +86,7 @@ The stack has three services: `db` (pgvector/pgvector:pg16), `web` (`npm start`,
 
 ## Scheduling
 
-**Runs are button-triggered by default.** An administrator presses **Run now** in the header (or in Operations → Run history) and picks which pieces to run: the market feed, the STM value chain, market sizing sources. Each piece can run on its own, so one can be tested without re-running the feed. The choice is remembered in the browser. `npm run pipeline:run -- --pieces value_chain` does the same from the command line. The run executes inside the web server, so no worker, cron or secret is needed.
+**Runs are button-triggered by default.** An administrator presses **Run now** in the header (or in Operations → Run history) and picks which pieces to run: the market feed, the STM value chain, market sizing sources. Each piece can run on its own, so one can be tested without re-running the feed. The market feed starts switched off, and the choice is remembered in the browser. `npm run pipeline:run -- --pieces value_chain` does the same from the command line. The run executes inside the web server, so no worker, cron or secret is needed.
 
 Automatic runs are off by default. To turn them on, enable the schedule in **Settings → Agent schedule** (suggested times: 07:00 and 18:00 Asia/Kolkata, every day) and pick one of the trigger options below. The first run is a **historical scan of the previous 30 days** (`initialLookbackDays`). Later runs are incremental from the end of the previous successful window.
 

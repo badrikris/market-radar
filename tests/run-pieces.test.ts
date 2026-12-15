@@ -84,12 +84,20 @@ describe("run pieces (Run now toggles)", () => {
     expect(errors).toEqual([{ agent: "value_chain", message: "STM value chain failed" }]);
   });
 
-  it("skips and notes a selected piece that has no code yet", async () => {
+  it("records a run as skipped when no selected piece has code yet", async () => {
     const db = await setup();
     const out = await runPipeline(db, { kind: "manual", trigger: "manual", slotKey: "m:ms", pieces: ["market_sizing"] }, deps(feedFetch(), { now: () => NOW, pieceRunners: {} }));
-    expect(out.status).toBe("succeeded");
-    const run = await runRow(db, out.status === "skipped" ? "" : out.runId);
+    expect(out.status).toBe("skipped");
+    const run = await runRow(db, out.runId ?? "");
+    expect(run.status).toBe("skipped");
     expect(run.stats.stagesSkipped).toContain("Market sizing sources (not built yet)");
+  });
+
+  it("a scheduled piece-only run before any feed run is not recorded as the initial scan", async () => {
+    const db = await setup();
+    const out = await runPipeline(db, { kind: "morning", trigger: "schedule", slotKey: "s:vc", pieces: ["value_chain"] }, deps(feedFetch(), { now: () => NOW, pieceRunners: { value_chain: async () => null } }));
+    expect(out.status).toBe("succeeded");
+    expect((await db.query<{ kind: string }>("select kind from agent_runs where slot_key = 's:vc'")).rows[0].kind).toBe("morning");
   });
 
   it("without a selection runs the feed and every piece that has code", async () => {

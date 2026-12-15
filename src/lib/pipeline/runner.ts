@@ -110,7 +110,7 @@ export async function runPipeline(db: Db, req: RunRequest, deps: RunDeps = {}): 
     const lookbackFrom = req.kind === "initial" || !last
       ? new Date(now.getTime() - settings.schedule.initialLookbackDays * 86_400_000)
       : new Date(Math.min(new Date(last.lookback_to).getTime(), now.getTime() - 3 * 3600_000));
-    const kind: RunKind = !last && req.kind !== "manual" ? "initial" : req.kind;
+    const kind: RunKind = runFeed && !last && req.kind !== "manual" ? "initial" : req.kind;
 
     const where = runnerInfo(deps.env ?? process.env);
     // A run without the feed records no lookback window, so the next feed run still starts where the last feed run ended.
@@ -194,6 +194,7 @@ export async function runPipeline(db: Db, req: RunRequest, deps: RunDeps = {}): 
     let failed = false;
     let fatal: string | undefined;
     const touched: string[] = [];
+    let piecesRun = runFeed ? 1 : 0;
     try {
       if (runFeed) {
         const orgs: OrgRef[] = (await db.query<{ name: string; aliases: string[]; strategic_importance: number; on_watchlist: boolean }>("select name, aliases, strategic_importance, on_watchlist from organisations")).rows.map((o) => ({ name: o.name, aliases: o.aliases, strategicImportance: o.strategic_importance, onWatchlist: o.on_watchlist }));
@@ -294,6 +295,7 @@ export async function runPipeline(db: Db, req: RunRequest, deps: RunDeps = {}): 
         ctx.progress(piece, pieceLabel(piece));
         await ctx.log("info", piece, `Running ${pieceLabel(piece)}`);
         await ctx.heartbeat();
+        piecesRun++;
         await ctx.step(piece, "run", () => run(ctx)).catch(async (e) => {
           failed = true;
           await ctx.error(piece, `${pieceLabel(piece)} failed`, (e as Error).message);
@@ -312,8 +314,9 @@ export async function runPipeline(db: Db, req: RunRequest, deps: RunDeps = {}): 
     stats.aiCostUsd = Math.round(ai.costUsd * 10000) / 10000;
     stats.durationMs = Date.now() - started;
     const errorCount = Number((await db.query<{ n: number }>("select count(*)::int as n from agent_errors where run_id = $1", [rid])).rows[0].n);
-    const finalStatus = fatal ? "failed" : failed || errorCount > 0 ? "partial" : "succeeded";
-    monitor.setProgress("done", finalStatus === "succeeded" ? "Finished" : finalStatus === "partial" ? "Finished with problems" : "Failed");
+    // Nothing ran (every selected piece has no code yet): record the run as skipped, not as a success.
+    const finalStatus = fatal ? "failed" : failed || errorCount > 0 ? "partial" : piecesRun === 0 ? "skipped" : "succeeded";
+    monitor.setProgress("done", finalStatus === "succeeded" ? "Finished" : finalStatus === "skipped" ? "Nothing to run" : finalStatus === "partial" ? "Finished with problems" : "Failed");
     await monitor.flush().catch(() => undefined);
     await db.query("update agent_runs set status = $2, finished_at = now(), heartbeat_at = now(), stats = $3, est_tokens = $4, est_cost_usd = $5, error = $6 where id = $1", [
       rid, finalStatus, JSON.stringify(stats), ai.totalTokens, round6(ai.costUsd), fatal ?? null,
@@ -323,6 +326,7 @@ export async function runPipeline(db: Db, req: RunRequest, deps: RunDeps = {}): 
     });
     // Telegram highlights after a run that produced a briefing. Never affects the run's status.
     if (runFeed && finalStatus !== "failed" && deps.telegram !== null) await notifyRunHighlights(db, rid, deps.telegram ?? {});
+    if (finalStatus === "skipped") return { status: "skipped", reason: `nothing to run: ${stats.stagesSkipped.join("; ")}`, runId: rid };
     return { status: finalStatus, runId: rid, error: fatal };
   } catch (e) {
     if (runId) await db.query("update agent_runs set status = 'failed', finished_at = now(), error = $2 where id = $1", [runId, (e as Error).message]);

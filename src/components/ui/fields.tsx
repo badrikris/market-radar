@@ -17,9 +17,9 @@ export function Select({ className, ...props }: React.SelectHTMLAttributes<HTMLS
   return <select className={cn("h-9 rounded-md border border-border bg-surface px-2 text-sm focus:border-brand focus:outline-none", className)} {...props} />;
 }
 
-export function Switch({ checked, onCheckedChange, label, id, disabled }: { checked: boolean; onCheckedChange: (v: boolean) => void; label?: string; id?: string; disabled?: boolean }) {
+export function Switch({ checked, onCheckedChange, label, id, disabled, describedBy }: { checked: boolean; onCheckedChange: (v: boolean) => void; label?: string; id?: string; disabled?: boolean; describedBy?: string }) {
   return (
-    <S.Root id={id} checked={checked} onCheckedChange={onCheckedChange} disabled={disabled} aria-label={label} className="relative h-5 w-9 shrink-0 rounded-full bg-border transition-colors disabled:cursor-not-allowed disabled:opacity-50 data-[state=checked]:bg-brand">
+    <S.Root id={id} checked={checked} onCheckedChange={onCheckedChange} disabled={disabled} aria-label={label} aria-describedby={describedBy} className="relative h-5 w-9 shrink-0 rounded-full bg-border transition-colors disabled:cursor-not-allowed disabled:opacity-50 data-[state=checked]:bg-brand">
       <S.Thumb className="block size-4 translate-x-0.5 rounded-full bg-white shadow transition-transform data-[state=checked]:translate-x-[18px]" />
     </S.Root>
   );

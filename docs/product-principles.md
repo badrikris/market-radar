@@ -27,7 +27,7 @@ The sources are from Lenny Rachitsky's newsletter and podcast archive. The state
 ### 2. Assumptions tagged by product risk (Idiodi)
 
 - Every assumption has a `risk` field: `value`, `usability`, `feasibility` or `viability`, plus importance and current evidence.
-- The Intelligence page shows an **assumption map** grouped by risk, so a product manager can see which risk is least tested.
+- The opportunity sheet shows an **assumption map** grouped by risk, so a product manager can see which risk is least tested.
 - `right_to_win` separates confirmed strengths from assumed strengths.
 
 ### 3. Validation plans with small, fast tests (Torres)
