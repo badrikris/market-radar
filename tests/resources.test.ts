@@ -1,0 +1,101 @@
+import { describe, expect, it } from "vitest";
+import { testDb } from "./helpers";
+import { formatUsd, getResourcesPage, groupResources, type ResourceEstimate, type ResourceSegment, type ResourceSource } from "@/lib/resources/queries";
+
+const seg = (code: string, kind: "value_chain" | "adjacency", sort_order: number): ResourceSegment => ({ code, name: `Segment ${code}`, kind, direction: null, sort_order });
+const est = (id: string, segment_code: string, extra: Partial<ResourceEstimate> = {}): ResourceEstimate => ({ id, segment_code, low_usd: 9e8, high_usd: 1.1e9, year: 2025, scope: null, method: "our_est", is_headline: true, ...extra });
+const src = (id: string, segment_code: string, extra: Partial<ResourceSource> = {}): ResourceSource => ({
+  id,
+  segment_code,
+  estimate_id: null,
+  title: `Source ${id}`,
+  publisher: "Publisher",
+  url: "https://example.org/report",
+  published_on: "2025-03-01",
+  accessed_on: "2026-12-01",
+  source_type: "market_report",
+  quoted_figure: null,
+  usage_note: null,
+  ...extra,
+});
+
+describe("groupResources", () => {
+  const segments = [seg("U4", "adjacency", 4), seg("C0", "value_chain", 2), seg("S1", "value_chain", 1), seg("D1", "adjacency", 5)];
+  const estimates = [est("e1", "C0"), est("e2", "U4"), est("e3", "S1")];
+  const sources = [
+    src("a", "C0", { estimate_id: "e1", source_type: "internal_estimate", url: null }),
+    src("b", "C0", { estimate_id: "e1", source_type: "annual_report", quoted_figure: "Rs 463.5 cr" }),
+    src("c", "U4", { estimate_id: "e2", source_type: "press" }),
+  ];
+
+  it("orders value chain segments before adjacencies and hides segments with nothing to show", () => {
+    const page = groupResources(segments, estimates, sources);
+    // S1 has an unsourced estimate, so it stays visible; D1 has neither sources nor sizes.
+    expect(page.groups.map((g) => g.segment.code)).toEqual(["S1", "C0", "U4"]);
+    expect(page.groups[0].unsourcedEstimates.map((e) => e.id)).toEqual(["e3"]);
+  });
+
+  it("links each source to the estimate it supports and sorts published sources first", () => {
+    const c0 = groupResources(segments, estimates, sources).groups.find((g) => g.segment.code === "C0")!;
+    expect(c0.sources.map((s) => s.id)).toEqual(["b", "a"]);
+    expect(c0.sources[0].estimate?.id).toBe("e1");
+    expect(c0.unsourcedEstimates).toEqual([]);
+  });
+
+  it("counts gaps a reviewer should check", () => {
+    const t = groupResources(segments, estimates, sources).totals;
+    expect(t).toMatchObject({ sources: 3, segmentsWithSources: 2, withoutLink: 1, internalOnly: 0, unsourcedEstimates: 1 });
+    expect(t.byType).toEqual({ internal_estimate: 1, annual_report: 1, press: 1 });
+  });
+
+  it("flags segments that rest on internal estimates only", () => {
+    const t = groupResources(segments, estimates, [src("a", "C0", { source_type: "internal_estimate" })]).totals;
+    expect(t.internalOnly).toBe(1);
+  });
+
+  it("filters by type, segment and text, and ignores unknown types", () => {
+    expect(groupResources(segments, estimates, sources, { type: "press" }).groups.map((g) => g.segment.code)).toEqual(["U4"]);
+    expect(groupResources(segments, estimates, sources, { segment: "C0" }).groups.map((g) => g.segment.code)).toEqual(["C0"]);
+    expect(groupResources(segments, estimates, sources, { q: "463.5" }).totals.sources).toBe(1);
+    expect(groupResources(segments, estimates, sources, { type: "'; drop table" }).totals.sources).toBe(3);
+  });
+});
+
+describe("formatUsd", () => {
+  it("formats ranges and single values", () => {
+    expect(formatUsd(9e8, 1.1e9)).toBe("US$900M-1.1B");
+    expect(formatUsd(2.3e9, 3e9)).toBe("US$2.3-3B");
+    expect(formatUsd(4e8, null)).toBe("US$400M");
+    expect(formatUsd(6e8, 6e8)).toBe("US$600M");
+    expect(formatUsd(null, null)).toBeNull();
+  });
+});
+
+describe("getResourcesPage", () => {
+  it("reports the tables as unavailable before the value chain migration runs", async () => {
+    const db = await testDb({ seed: false });
+    const page = await getResourcesPage(db);
+    expect(page.available).toBe(false);
+    expect(page.groups).toEqual([]);
+  });
+
+  it("reads sources from the value chain tables", async () => {
+    const db = await testDb({ seed: false });
+    // Minimal stand-ins for the value chain migration, with the agreed columns.
+    await db.exec(`
+      create table if not exists value_chain_segments (code text primary key, name text not null, kind text not null, direction text, sort_order int not null default 0);
+      create table if not exists market_size_estimates (id uuid primary key default gen_random_uuid(), segment_code text not null references value_chain_segments(code), low_usd numeric, high_usd numeric, year int, scope text, method text, is_headline boolean not null default false);
+      create table if not exists market_size_sources (id uuid primary key default gen_random_uuid(), estimate_id uuid references market_size_estimates(id), segment_code text not null references value_chain_segments(code), title text not null, publisher text, url text, published_on date, accessed_on date, source_type text not null, quoted_figure text, usage_note text);
+    `);
+    await db.query("insert into value_chain_segments(code, name, kind, sort_order) values ('D4','Rights, licensing and AI licensing','adjacency',9)");
+    const e = await db.query<{ id: string }>("insert into market_size_estimates(segment_code, low_usd, high_usd, year, method, is_headline) values ('D4', 2300000000, 3000000000, 2025, 'report_est', true) returning id");
+    await db.query("insert into market_size_sources(estimate_id, segment_code, title, publisher, url, published_on, source_type, quoted_figure) values ($1,'D4','AI training data licensing market','Fact.MR','https://www.factmr.com/','2025-01-15','market_report','US$2.3-3.0B')", [e.rows[0].id]);
+
+    const page = await getResourcesPage(db);
+    expect(page.available).toBe(true);
+    expect(page.groups).toHaveLength(1);
+    const s = page.groups[0].sources[0];
+    expect(s).toMatchObject({ title: "AI training data licensing market", published_on: "2025-01-15", accessed_on: null, source_type: "market_report" });
+    expect(s.estimate).toMatchObject({ low_usd: 2.3e9, high_usd: 3e9, year: 2025 });
+  });
+});
