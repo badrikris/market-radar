@@ -10,7 +10,7 @@ import { ActivityBars } from "@/components/companies/activity-bars";
 import { fmtDay, isHttp, Monogram, SectionHeader, SourceLink } from "@/components/intelligence/bits";
 import { getCurrentUser } from "@/lib/auth/current";
 import { getDb } from "@/lib/db/client";
-import { getCompanyProfile, SOURCE_LIMIT } from "@/lib/intel/companies";
+import { findSlugByAliasSlug, getCompanyProfile, SOURCE_LIMIT } from "@/lib/intel/companies";
 import type { SignalRef } from "@/lib/intel/queries";
 import { humanise } from "@/lib/utils";
 import { THEMES } from "@/lib/config/taxonomy";
@@ -56,8 +56,16 @@ export default async function CompanyProfilePage({ params }: { params: Params })
   const user = await getCurrentUser();
   if (!user) redirect("/login");
   const { slug } = await params;
-  const c = await getCompanyProfile(await getDb(), user.id, slug);
-  if (!c) notFound();
+  const db = await getDb();
+  const c = await getCompanyProfile(db, user.id, slug);
+  if (!c) {
+    const moved = await findSlugByAliasSlug(db, slug);
+    if (moved) redirect(`/companies/${moved}`);
+    notFound();
+  }
+  // Lists show the source's own headline and the date it was reported.
+  const original = new Map(c.timeline.map((s) => [s.id, s.original_headline]));
+  const asReported = (list: SignalRef[]) => list.map((s) => ({ ...s, headline: original.get(s.id) || s.headline, event_date: null }));
   const o = c.organisation;
 
   return (
@@ -102,7 +110,7 @@ export default async function CompanyProfilePage({ params }: { params: Params })
 
         <section aria-labelledby="where" className="grid gap-8 md:grid-cols-3">
           <div>
-            <SectionHeader id="where" title="Value chain stages in its news" kicker="Mentioned in signals about it" />
+            <SectionHeader id="where" title="Topics in its news" kicker="Feed tags on signals about it" />
             <Counts rows={c.stages.map((s) => ({ label: humanise(s.stage), n: s.n }))} empty="No value chain stages tagged yet." />
           </div>
           <div>
@@ -137,9 +145,9 @@ export default async function CompanyProfilePage({ params }: { params: Params })
 
         <section aria-labelledby="groups" className="grid gap-8 md:grid-cols-2">
           <h2 id="groups" className="sr-only">Developments by type</h2>
-          <SignalGroup title="Product developments" items={c.products} empty="None recorded." />
-          <SignalGroup title="Financial signals" items={c.financial} empty="None recorded (financial, funding, acquisition, pricing)." />
-          <SignalGroup title="Partnerships" items={c.partnerships} empty="None recorded." />
+          <SignalGroup title="Product developments" items={asReported(c.products)} empty="None recorded." />
+          <SignalGroup title="Financial signals" items={asReported(c.financial)} empty="None recorded (financial, funding, acquisition, pricing)." />
+          <SignalGroup title="Partnerships" items={asReported(c.partnerships)} empty="None recorded." />
           <div>
             <h3 className="mb-2 text-sm font-semibold">Related opportunities</h3>
             {c.opportunities.length ? <ul className="space-y-1 text-sm">{c.opportunities.map((x) => <li key={x.id}>{x.name} <span className="text-xs capitalize text-muted">· {x.status} · level {x.evidence_level}</span></li>)}</ul> : <p className="text-sm text-muted">None linked.</p>}

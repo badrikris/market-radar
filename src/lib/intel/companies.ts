@@ -64,7 +64,7 @@ export async function listCompanies(db: Db, userId: string, limit = 500): Promis
          select count(*)::int as total, (count(*) filter (where ${R_S} > now() - interval '90 days'))::int as recent
            from market_signals s where ${MATCH("s")}) c on true
        left join lateral (
-         select s.id, coalesce(s.curated_headline, s.original_headline) as headline, s.source_url, s.source_name, s.publication_date, s.event_date, s.category
+         select s.id, s.original_headline as headline, s.source_url, s.source_name, coalesce(s.publication_date, s.discovered_at) as publication_date, s.event_date, s.category
            from market_signals s where ${MATCH("s")}
           order by ${R_S} desc limit 1) l on true
       order by o.on_watchlist desc, c.recent desc, o.strategic_importance desc, o.name
@@ -140,6 +140,15 @@ export async function getCompanyProfile(db: Db, userId: string, slug: string, no
     sources: plain(sources.rows) as CompanyProfile["sources"],
     activity: months,
   };
+}
+
+const slugify = (s: string) => s.toLowerCase().replace(/&/g, "and").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+
+/** For an unknown slug, finds the organisation that has an alias with that slug (an old URL from before a rename). */
+export async function findSlugByAliasSlug(db: Db, slug: string): Promise<string | null> {
+  if (!/^[a-z0-9-]{1,120}$/.test(slug)) return null;
+  const rows = (await db.query<{ slug: string; aliases: string[] }>("select slug, aliases from organisations where cardinality(aliases) > 0 order by on_watchlist desc, name")).rows;
+  return rows.find((r) => r.aliases.some((a) => slugify(a) === slug))?.slug ?? null;
 }
 
 /** Finds an organisation by its name or an alias, ignoring case. Used to link names in the feed to profiles. */

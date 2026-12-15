@@ -20,7 +20,7 @@ export function Importance({ n }: { n: number }) {
 type Sort = "activity" | "importance" | "name" | "latest";
 
 const latestTime = (c: CompanyListItem) => {
-  const d = c.latest?.event_date ?? c.latest?.publication_date;
+  const d = c.latest?.publication_date;
   return d ? new Date(d).getTime() : 0;
 };
 
@@ -95,7 +95,7 @@ export function CompanyDirectory({ companies, labels, initialQ = "" }: { compani
                     <span className="ml-auto text-xs text-muted">{c.signals_90d} in 90 days · {c.signals_total} total</span>
                   </div>
                   {c.latest ? (
-                    <p className="mt-1 line-clamp-1 text-sm">{c.latest.headline}<span className="ml-1 text-xs text-muted">· {c.latest.source_name} · {fmtDay(c.latest.event_date ?? c.latest.publication_date)}</span></p>
+                    <p className="mt-1 line-clamp-1 text-sm">{c.latest.headline}<span className="ml-1 text-xs text-muted">· {c.latest.source_name} · {fmtDay(c.latest.publication_date)}</span></p>
                   ) : <p className="mt-1 text-sm text-muted">No developments collected yet.</p>}
                   <div className="mt-1.5 flex flex-wrap gap-1">
                     {c.on_watchlist ? <Badge variant="outline">Watchlist</Badge> : null}

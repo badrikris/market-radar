@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { makeUser, testDb } from "./helpers";
 import { seedSignal } from "./intelligence.fixtures";
-import { findCompanySlug, getCompanyProfile, listCompanies } from "@/lib/intel/companies";
+import { findCompanySlug, findSlugByAliasSlug, getCompanyProfile, listCompanies } from "@/lib/intel/companies";
 import { updateOrganisation } from "@/lib/admin/service";
 import { follow } from "@/lib/feed/service";
 
@@ -96,8 +96,12 @@ describe("company profiles", () => {
     expect((await getCompanyProfile(db, u.id, "elsevier"))!.stats.signals_total).toBe(2);
     expect((await listCompanies(db, u.id)).find((c) => c.name === "Elsevier")!.signals_total).toBe(2);
 
+    await follow(db, u.id, "organisation", "Elsevier", true);
     await updateOrganisation(db, org.id, { name: "Elsevier B.V." });
     const renamed = (await getCompanyProfile(db, u.id, "elsevier-b-v"))!;
+    expect(renamed.following).toBe(true);
+    expect(await getCompanyProfile(db, u.id, "elsevier")).toBeNull();
+    expect(await findSlugByAliasSlug(db, "elsevier")).toBe("elsevier-b-v");
     expect(renamed.organisation.aliases).toContain("Elsevier");
     expect(renamed.stats.signals_total).toBe(2);
   });

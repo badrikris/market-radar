@@ -139,6 +139,12 @@ export async function updateOrganisation(db: Db, id: string, o: z.output<typeof 
     if (prev && prev.name !== o.name) {
       const base = aliases ?? prev.aliases;
       aliases = base.some((a) => a.toLowerCase() === prev.name.toLowerCase()) ? base : [...base, prev.name];
+      // Carry follows over to the new name.
+      await db.query(
+        `update user_interests ui set value = $2 where kind = 'organisation' and value = $1
+           and not exists (select 1 from user_interests x where x.user_id = ui.user_id and x.kind = 'organisation' and x.value = $2 and x.origin = ui.origin)`,
+        [prev.name, o.name],
+      );
     }
   }
   if (aliases !== undefined) map.aliases = ["aliases", aliases];
