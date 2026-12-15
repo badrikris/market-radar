@@ -4,7 +4,7 @@ import { cookies } from "next/headers";
 import { z } from "zod";
 import { getDb } from "@/lib/db/client";
 import type { Db } from "@/lib/db/types";
-import { AuthError, SESSION_COOKIE, userForToken, type SessionUser } from "@/lib/auth/users";
+import { AuthError, SESSION_COOKIE, resolveUser, type SessionUser } from "@/lib/auth/users";
 
 export class HttpError extends Error {
   constructor(readonly status: number, message: string) {
@@ -33,7 +33,7 @@ export function route<P = Record<string, string>>(fn: (c: Ctx<P>) => Promise<unk
     try {
       assertSameOrigin(req);
       const db = await getDb();
-      const user = await userForToken(db, (await cookies()).get(SESSION_COOKIE)?.value);
+      const user = await resolveUser(db, (await cookies()).get(SESSION_COOKIE)?.value);
       if (!user && !opts.public) throw new HttpError(401, "Sign in required");
       if (opts.admin && user?.role !== "admin") throw new HttpError(403, "Administrator access required");
       const out = await fn({ req, db, user: user as SessionUser, params: ((await context?.params) ?? {}) as P });

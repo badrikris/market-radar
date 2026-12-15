@@ -56,6 +56,8 @@ The app creates the `vector` extension, tables and row-level security on first s
    | `GITHUB_DISPATCH_TOKEN` | the fine-grained token from step 2.3 |
    | `GITHUB_REPOSITORY` | `owner/name` of this repository |
    | `SCHEDULER_MODE` | `cron` |
+   | `RESEND_API_KEY` | optional: Resend key, for **Forgot password** emails |
+   | `EMAIL_FROM` | optional: sender on a domain verified in Resend, e.g. `Market Radar <radar@yourdomain.com>` |
 
 3. **Deploy.** The first request applies the database migrations and seeds the default sources and watchlists.
 4. Open the site, register with your admin email, and press **Run now**. The run appears under **Actions → Pipeline run** on GitHub within a minute and in the header status once it starts.
