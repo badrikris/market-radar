@@ -1,11 +1,12 @@
 "use client";
 import { useEffect, useState } from "react";
-import Link from "next/link";
 import { CheckCircle2, CircleDashed, ExternalLink, Lightbulb, Compass, History, Sparkles, AlertTriangle } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/states";
 import { formatDateTime, humanise } from "@/lib/utils";
+import { OpportunitySheet } from "@/components/intelligence/opportunity-sheet";
+import { useViewer } from "./viewer";
 import { api, safeHref, type Evidence, type FeedCard, type SignalDetail } from "./client";
 
 const EVIDENCE_LABEL: Record<string, string> = { supported: "Supported", contradicted: "Contradicted", unverified: "Unverified", partially_supported: "Partly supported" };
@@ -26,6 +27,8 @@ function Section({ title, children, tone }: { title: string; children: React.Rea
 export function ExpandedIntelligence({ card, onOpen, onThinkFurther, onExplore }: { card: FeedCard; onOpen: (c: FeedCard, url: string) => void; onThinkFurther: () => void; onExplore: () => void }) {
   const [detail, setDetail] = useState<SignalDetail | null>(null);
   const [error, setError] = useState(false);
+  const [opportunityId, setOpportunityId] = useState<string | null>(null);
+  const { isAdmin } = useViewer();
 
   useEffect(() => {
     const ac = new AbortController();
@@ -148,7 +151,7 @@ export function ExpandedIntelligence({ card, onOpen, onThinkFurther, onExplore }
           {detail?.opportunities.length ? (
             <ul className="space-y-1">
               {detail.opportunities.map((o) => (
-                <li key={o.id}><Link href={`/intelligence?opportunity=${o.id}`} className="text-brand-700 hover:underline dark:text-brand">{o.name}</Link> <span className="text-xs text-muted">· {humanise(o.status)}</span></li>
+                <li key={o.id}><button type="button" onClick={() => setOpportunityId(o.id)} className="text-left text-brand-700 hover:underline dark:text-brand">{o.name}</button> <span className="text-xs text-muted">· {humanise(o.status)}</span></li>
               ))}
             </ul>
           ) : detail ? <p className="text-xs text-muted">Not linked to an opportunity yet.</p> : null}
@@ -159,6 +162,7 @@ export function ExpandedIntelligence({ card, onOpen, onThinkFurther, onExplore }
         <Button size="sm" variant="outline" onClick={onThinkFurther}><Lightbulb /> Think further</Button>
         <Button size="sm" variant="outline" onClick={onExplore}><Compass /> Explore opportunity</Button>
       </div>
+      {opportunityId ? <OpportunitySheet id={opportunityId} open onOpenChange={(v) => !v && setOpportunityId(null)} isAdmin={isAdmin} /> : null}
     </div>
   );
 }

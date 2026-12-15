@@ -11,6 +11,7 @@ import { cn } from "@/lib/utils";
 import { api, isSessionTab, type ArchiveMode, type FeedStatus, type SidebarData, type Tab } from "./client";
 import { CatchUpSheet } from "./catch-up-sheet";
 import { DiscoverySidebar, FollowList, LeftNav, TABS } from "./sidebars";
+import { ViewerProvider } from "./viewer";
 import { ListFeed, SearchResults, SessionFeed } from "./feed-views";
 
 const VALID_TABS = new Set<Tab>(["for_you", "latest", "following", "saved", "archive", "search"]);
@@ -77,6 +78,7 @@ export function FeedApp({ initialTab, initialQ, status, compactMode, archiveMode
   const hasFollows = !sidebar || sidebar.follows.organisation.length + sidebar.follows.theme.length + sidebar.follows.technology.length > 0;
 
   return (
+    <ViewerProvider isAdmin={status.isAdmin}>
     <div className="grid gap-8 md:grid-cols-[180px_minmax(0,1fr)] xl:grid-cols-[200px_minmax(0,680px)_260px] xl:justify-between">
       <div className="hidden md:block">
         <div className="sticky top-20 max-h-[calc(100vh-6rem)] overflow-y-auto pb-6">
@@ -143,5 +145,6 @@ export function FeedApp({ initialTab, initialQ, status, compactMode, archiveMode
       </Sheet>
       <CatchUpSheet open={catchUpOpen} onOpenChange={setCatchUpOpen} archiveMode={archiveMode} onChanged={onChanged} />
     </div>
+    </ViewerProvider>
   );
 }

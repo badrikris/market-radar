@@ -2,9 +2,10 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Activity, AlertTriangle, CheckCircle2, Loader2, LogOut, Moon, Play, Receipt, Search, Settings, Sun, User } from "lucide-react";
-import { toast } from "sonner";
+import { Activity, AlertTriangle, CheckCircle2, Loader2, LogOut, Moon, Receipt, Search, Settings, Sun, User } from "lucide-react";
 import { Logo } from "./logo";
+import { RunNowMenu } from "./run-now";
+import type { RunPieceId } from "@/lib/pipeline/pieces";
 import { Button } from "@/components/ui/button";
 import { Dropdown, DropdownContent, DropdownItem, DropdownLabel, DropdownSeparator, DropdownTrigger } from "@/components/ui/dropdown";
 import { Tip } from "@/components/ui/tooltip";
@@ -15,7 +16,7 @@ import { cn, formatDateTime, timeAgo } from "@/lib/utils";
 
 export interface HeaderUser { name: string; email: string; role: "admin" | "user" }
 
-export function Header({ user, initialStatus }: { user: HeaderUser; initialStatus: AppStatus }) {
+export function Header({ user, initialStatus, runPieces }: { user: HeaderUser; initialStatus: AppStatus; runPieces: RunPieceId[] }) {
   const pathname = usePathname();
   const router = useRouter();
   const [status, setStatus] = useState(initialStatus);
@@ -27,7 +28,6 @@ export function Header({ user, initialStatus }: { user: HeaderUser; initialStatu
     setAdminTab(t);
     setAdminOpen(true);
   }, []);
-  const [starting, setStarting] = useState(false);
 
   const refresh = useCallback(async () => {
     const r = await fetch("/api/status");
@@ -59,18 +59,7 @@ export function Header({ user, initialStatus }: { user: HeaderUser; initialStatu
     };
   }, [refresh, status.current, openAdmin]);
 
-  async function runNow() {
-    setStarting(true);
-    const r = await fetch("/api/runs", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" });
-    setStarting(false);
-    const j = await r.json().catch(() => ({}));
-    if (r.ok) toast.success(j.message ?? "Intelligence run started");
-    else toast.error(j.error ?? "Could not start a run");
-    refresh();
-  }
-
   const nav = [
-    { href: "/intelligence", label: "Market Intelligence" },
     { href: "/feed", label: "Market Feed", count: status.unread },
   ];
 
@@ -109,9 +98,7 @@ export function Header({ user, initialStatus }: { user: HeaderUser; initialStatu
           </button>
         </Tip>
         {user.role === "admin" ? (
-          <Button size="sm" variant="outline" onClick={runNow} disabled={starting || !!status.current} className="hidden sm:inline-flex">
-            {starting || status.current ? <Loader2 className="animate-spin" /> : <Play />} Run now
-          </Button>
+          <RunNowMenu available={runPieces} running={!!status.current} onStarted={refresh} className="hidden sm:inline-flex" />
         ) : null}
         <Tip label="Settings">
           <Button size="icon" variant="ghost" onClick={() => setSettingsOpen(true)} aria-label="Settings"><Settings /></Button>
@@ -157,7 +144,7 @@ export function Header({ user, initialStatus }: { user: HeaderUser; initialStatu
         ))}
       </nav>
       <SettingsDrawer open={settingsOpen} onOpenChange={setSettingsOpen} isAdmin={user.role === "admin"} />
-      {user.role === "admin" ? <AdminDrawer open={adminOpen} onOpenChange={setAdminOpen} tab={adminTab} onTabChange={setAdminTab} /> : null}
+      {user.role === "admin" ? <AdminDrawer open={adminOpen} onOpenChange={setAdminOpen} tab={adminTab} onTabChange={setAdminTab} runPieces={runPieces} /> : null}
     </header>
   );
 }

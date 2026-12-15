@@ -1,7 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
-import { AlertTriangle, ArrowLeft, CheckCircle2, ChevronRight, Loader2, Play, RefreshCw, XCircle } from "lucide-react";
-import { toast } from "sonner";
+import { AlertTriangle, ArrowLeft, CheckCircle2, ChevronRight, Loader2, RefreshCw, XCircle } from "lucide-react";
 import { Sheet, SheetContent } from "@/components/ui/sheet";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
@@ -9,7 +8,9 @@ import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/states";
 import { EvalsPanel } from "@/components/admin/evals-panel";
 import { BillingPanel } from "@/components/admin/billing-panel";
-import { api, ErrorBlock, LoadingBlock, useResource } from "@/components/settings/shared";
+import { ErrorBlock, LoadingBlock, useResource } from "@/components/settings/shared";
+import { RunNowMenu } from "@/components/shell/run-now";
+import { pieceLabel, type RunPieceId } from "@/lib/pipeline/pieces";
 import { cn, formatDateTime, humanise, timeAgo } from "@/lib/utils";
 
 /** Operations drawer for administrators: billing and live run log, run history and detail, source health, evaluations. */
@@ -23,7 +24,7 @@ interface RunStats {
 interface RunRow {
   id: string; slot_key: string; kind: string; trigger: string; status: string; attempt: number; scheduled_for: string | null;
   started_at: string | null; finished_at: string | null; heartbeat_at: string | null; stats: RunStats; est_tokens: number; est_cost_usd: number;
-  error: string | null; created_at: string; triggered_by_name: string | null; error_count: number; lookback_from?: string | null; lookback_to?: string | null;
+  error: string | null; created_at: string; triggered_by_name: string | null; error_count: number; lookback_from?: string | null; lookback_to?: string | null; pieces?: string[] | null;
 }
 interface RunDetail {
   run: RunRow;
@@ -46,7 +47,7 @@ const num = (n: number | undefined | null) => (n == null ? "—" : Number(n).toL
 
 export type AdminTab = "billing" | "runs" | "sources" | "evals";
 
-export function AdminDrawer({ open, onOpenChange, tab, onTabChange }: { open: boolean; onOpenChange: (v: boolean) => void; tab: AdminTab; onTabChange: (t: AdminTab) => void }) {
+export function AdminDrawer({ open, onOpenChange, tab, onTabChange, runPieces }: { open: boolean; onOpenChange: (v: boolean) => void; tab: AdminTab; onTabChange: (t: AdminTab) => void; runPieces: RunPieceId[] }) {
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent title="Operations" description="Run cost and live progress, run history, source health and evaluation results." wide className="sm:max-w-5xl">
@@ -59,7 +60,7 @@ export function AdminDrawer({ open, onOpenChange, tab, onTabChange }: { open: bo
               <TabsTrigger value="evals">Evaluations</TabsTrigger>
             </TabsList>
             <TabsContent value="billing" className="outline-none"><BillingPanel /></TabsContent>
-            <TabsContent value="runs" className="outline-none"><RunsPanel /></TabsContent>
+            <TabsContent value="runs" className="outline-none"><RunsPanel runPieces={runPieces} /></TabsContent>
             <TabsContent value="sources" className="outline-none"><SourceHealthPanel /></TabsContent>
             <TabsContent value="evals" className="outline-none"><EvalsPanel /></TabsContent>
           </Tabs>
@@ -71,10 +72,9 @@ export function AdminDrawer({ open, onOpenChange, tab, onTabChange }: { open: bo
 
 // ───────────────────────── Runs ─────────────────────────
 
-function RunsPanel() {
+function RunsPanel({ runPieces }: { runPieces: RunPieceId[] }) {
   const { data, error, reload, loading } = useResource<{ runs: RunRow[] }>("/api/admin/runs?limit=50");
   const [selected, setSelected] = useState<string | null>(null);
-  const [starting, setStarting] = useState(false);
   const active = data?.runs.some((r) => r.status === "running" || r.status === "queued");
 
   useEffect(() => {
@@ -82,20 +82,6 @@ function RunsPanel() {
     const t = setInterval(reload, 8000);
     return () => clearInterval(t);
   }, [active, reload]);
-
-  async function runNow() {
-    setStarting(true);
-    try {
-      await api("/api/runs", { body: {} });
-      toast.success("Intelligence run started");
-      window.dispatchEvent(new Event("mr:refresh-status"));
-      setTimeout(reload, 1500);
-    } catch (e) {
-      toast.error((e as Error).message);
-    } finally {
-      setStarting(false);
-    }
-  }
 
   if (selected) return <RunDetailView id={selected} onBack={() => { setSelected(null); reload(); }} />;
   if (error) return <ErrorBlock message={error} onRetry={reload} />;
@@ -108,7 +94,7 @@ function RunsPanel() {
         <p className="text-sm text-muted">{last ? <>Last finished run: <Badge variant={statusVariant(last.status)}>{humanise(last.status)}</Badge> {timeAgo(last.finished_at ?? last.created_at)}</> : "No runs yet."}</p>
         <div className="ml-auto flex gap-2">
           <Button size="sm" variant="ghost" onClick={reload} disabled={loading} aria-label="Refresh"><RefreshCw className={cn(loading && "animate-spin")} /></Button>
-          <Button size="sm" onClick={runNow} disabled={starting || !!active}>{starting || active ? <Loader2 className="animate-spin" /> : <Play />} {active ? "Run in progress" : "Run now"}</Button>
+          <RunNowMenu available={runPieces} running={!!active} onStarted={() => setTimeout(reload, 1500)} variant="default" />
         </div>
       </div>
       {!data.runs.length ? (
@@ -139,6 +125,7 @@ function RunsPanel() {
                     <td className="whitespace-nowrap px-3 py-2">
                       <span className="font-medium">{humanise(r.kind)}</span>
                       <span className="block text-xs text-muted">{formatDateTime(r.started_at ?? r.created_at)} · {r.trigger}{r.attempt > 1 ? ` · attempt ${r.attempt}` : ""}</span>
+                      {r.pieces?.length ? <span className="block text-xs text-muted">{r.pieces.map(pieceLabel).join(", ")}</span> : null}
                     </td>
                     <td className="px-3 py-2">
                       <Badge variant={statusVariant(r.status)}>{r.status === "running" ? <Loader2 className="size-3 animate-spin" /> : null}{humanise(r.status)}</Badge>

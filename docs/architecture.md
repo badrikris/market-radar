@@ -3,7 +3,7 @@
 Market Radar is one Next.js 15 application (App Router, TypeScript) with a Postgres database (pgvector). The same codebase runs the web server, the scheduler worker and the CLI scripts.
 
 ```
-src/app/            pages (/feed, /intelligence) and API routes (src/app/api/**/route.ts)
+src/app/            pages (/feed; /intelligence redirects to /feed) and API routes (src/app/api/**/route.ts)
 src/components/     UI: shell (header, drawers), ui primitives, feature components
 src/lib/db/         Db interface, node-postgres and PGlite adapters, migration runner
 src/lib/auth/       users, sessions, password hashing
