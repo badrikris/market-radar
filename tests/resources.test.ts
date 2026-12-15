@@ -71,21 +71,28 @@ describe("formatUsd", () => {
   });
 });
 
+/** Removes the value chain tables if the migration created them, so each test controls the schema it reads. */
+async function bareDb() {
+  const db = await testDb({ seed: false });
+  await db.exec("drop table if exists market_size_sources, market_size_estimates, value_chain_players, value_chain_peer_moves, value_chain_segments cascade");
+  return db;
+}
+
 describe("getResourcesPage", () => {
   it("reports the tables as unavailable before the value chain migration runs", async () => {
-    const db = await testDb({ seed: false });
+    const db = await bareDb();
     const page = await getResourcesPage(db);
     expect(page.available).toBe(false);
     expect(page.groups).toEqual([]);
   });
 
   it("reads sources from the value chain tables", async () => {
-    const db = await testDb({ seed: false });
+    const db = await bareDb();
     // Minimal stand-ins for the value chain migration, with the agreed columns.
     await db.exec(`
-      create table if not exists value_chain_segments (code text primary key, name text not null, kind text not null, direction text, sort_order int not null default 0);
-      create table if not exists market_size_estimates (id uuid primary key default gen_random_uuid(), segment_code text not null references value_chain_segments(code), low_usd numeric, high_usd numeric, year int, scope text, method text, is_headline boolean not null default false);
-      create table if not exists market_size_sources (id uuid primary key default gen_random_uuid(), estimate_id uuid references market_size_estimates(id), segment_code text not null references value_chain_segments(code), title text not null, publisher text, url text, published_on date, accessed_on date, source_type text not null, quoted_figure text, usage_note text);
+      create table value_chain_segments (code text primary key, name text not null, kind text not null, direction text, sort_order int not null default 0);
+      create table market_size_estimates (id uuid primary key default gen_random_uuid(), segment_code text not null references value_chain_segments(code), low_usd numeric, high_usd numeric, year int, scope text, method text, is_headline boolean not null default false);
+      create table market_size_sources (id uuid primary key default gen_random_uuid(), estimate_id uuid references market_size_estimates(id), segment_code text not null references value_chain_segments(code), title text not null, publisher text, url text, published_on date, accessed_on date, source_type text not null, quoted_figure text, usage_note text);
     `);
     await db.query("insert into value_chain_segments(code, name, kind, sort_order) values ('D4','Rights, licensing and AI licensing','adjacency',9)");
     const e = await db.query<{ id: string }>("insert into market_size_estimates(segment_code, low_usd, high_usd, year, method, is_headline) values ('D4', 2300000000, 3000000000, 2025, 'report_est', true) returning id");
@@ -100,7 +107,7 @@ describe("getResourcesPage", () => {
   });
 
   it("shows only accepted estimates and their sources when the table tracks review status", async () => {
-    const db = await testDb({ seed: false });
+    const db = await bareDb();
     await db.exec(`
       create table value_chain_segments (code text primary key, name text not null, kind text not null, direction text, sort_order int not null default 0);
       create table market_size_estimates (id uuid primary key default gen_random_uuid(), segment_code text not null, low_usd numeric, high_usd numeric, year int, scope text, method text, is_headline boolean not null default false, confidence text, review_status text not null default 'proposed');

@@ -5,7 +5,7 @@ import type { Db } from "@/lib/db/types";
  * Reads the value chain tables (value_chain_segments, market_size_estimates, market_size_sources); never writes.
  */
 
-export const SOURCE_TYPES = ["market_report", "annual_report", "company_filing", "academic_study", "industry_body", "press", "internal_estimate"] as const;
+export const SOURCE_TYPES = ["market_report", "annual_report", "company_filing", "academic_study", "industry_body", "press", "company_website", "internal_estimate"] as const;
 export type SourceType = (typeof SOURCE_TYPES)[number];
 
 export const SOURCE_TYPE_LABEL: Record<SourceType, string> = {
@@ -15,6 +15,7 @@ export const SOURCE_TYPE_LABEL: Record<SourceType, string> = {
   academic_study: "Academic study",
   industry_body: "Industry body",
   press: "Press",
+  company_website: "Company website",
   internal_estimate: "Internal estimate",
 };
 
