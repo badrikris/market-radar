@@ -19,7 +19,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       </head>
       <body className="min-h-screen">
         <TooltipProvider>{children}</TooltipProvider>
-        <Toaster position="bottom-center" toastOptions={{ className: "!bg-surface !text-fg !border-border" }} />
+        <Toaster position="bottom-center" toastOptions={{ className: "!bg-[var(--glass-pop)] !text-fg !border-glass-border backdrop-blur-xl" }} />
       </body>
     </html>
   );
