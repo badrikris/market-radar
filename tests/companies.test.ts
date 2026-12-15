@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { makeUser, testDb } from "./helpers";
 import { seedSignal } from "./intelligence.fixtures";
@@ -111,5 +113,30 @@ describe("company profiles", () => {
     expect(await findCompanySlug(db, "elsevier")).toBe("elsevier");
     expect(await findCompanySlug(db, "editorial manager")).toBe("elsevier");
     expect(await findCompanySlug(db, "Nobody Inc")).toBeNull();
+  });
+
+  it("attributes ScholarOne to Silverchair, and drops the Informa and Newgen Software aliases", async () => {
+    const db = await testDb();
+    const rows = (await db.query<{ name: string; aliases: string[] }>("select name, aliases from organisations where name in ('Clarivate','Silverchair','Taylor & Francis','Newgen KnowledgeWorks')")).rows;
+    const a = Object.fromEntries(rows.map((r) => [r.name, r.aliases]));
+    expect(a["Silverchair"]).toContain("ScholarOne");
+    expect(a["Clarivate"]).not.toContain("ScholarOne");
+    expect(a["Taylor & Francis"]).not.toContain("Informa");
+    expect(a["Newgen KnowledgeWorks"]).not.toContain("Newgen Software");
+    expect(await findCompanySlug(db, "ScholarOne")).toBe("silverchair");
+  });
+
+  it("the alias migration fixes a database seeded with the old aliases", async () => {
+    const db = await testDb();
+    await db.query("update organisations set aliases = aliases || array['ScholarOne'] where name = 'Clarivate'");
+    await db.query("update organisations set aliases = '{}' where name = 'Silverchair'");
+    await db.query("update organisations set aliases = aliases || array['Informa'] where name = 'Taylor & Francis'");
+    const sql = readFileSync(join(process.cwd(), "db/migrations/0006_company_alias_fixes.sql"), "utf8");
+    await db.exec(sql);
+    await db.exec(sql);
+    const a = Object.fromEntries((await db.query<{ name: string; aliases: string[] }>("select name, aliases from organisations")).rows.map((r) => [r.name, r.aliases]));
+    expect(a["Clarivate"]).not.toContain("ScholarOne");
+    expect(a["Silverchair"]).toEqual(["ScholarOne"]);
+    expect(a["Taylor & Francis"]).not.toContain("Informa");
   });
 });
