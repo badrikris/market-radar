@@ -44,6 +44,7 @@ export interface VcPlayer {
 
 export interface VcPeerMove {
   company: string;
+  step: number;
   period: string;
   move: string;
   how: string | null;
@@ -162,7 +163,7 @@ export async function getValueChain(db: Db): Promise<VcSegment[]> {
       headline: pickHeadline(estimates),
       estimates,
       players: playersBySeg.get(s.code) ?? [],
-      peer_moves: moves.rows.filter((m) => m.codes.includes(s.code)).map(({ company, period, move, how, value_marker }) => ({ company, period, move, how, value_marker })),
+      peer_moves: moves.rows.filter((m) => m.codes.includes(s.code)).map(({ company, step, period, move, how, value_marker }) => ({ company, step, period, move, how, value_marker })),
       sizing_gap: estimates.some((e) => e.is_headline) ? null : (SIZING_GAPS[s.code] ?? "Not sized yet."),
     };
   });

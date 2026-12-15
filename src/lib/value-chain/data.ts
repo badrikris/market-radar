@@ -590,9 +590,6 @@ export const PEER_MOVES: PeerMoveSeed[] = [
 
 export const PEER_MOVES_SOURCE = "TNQ Adjacency Matrix, Peer Paths sheet (from MPS FY26 annual report and results, Datamatics FY26 annual report, deal disclosures and press reports)";
 
-export const PLAYER_SELECTION_RULE =
-  "Key players are curated by the product team from the TNQ Adjacency Matrix and public sources: the largest or most cited providers for each piece, current owners shown in brackets. Each links to the page that supports its role. Checked 15 Dec 2026.";
-
 /** Default reliability by source type: paid market report summaries and internal estimates are low. */
 export const RELIABILITY_BY_TYPE: Record<SourceType, Confidence> = {
   market_report: "low",

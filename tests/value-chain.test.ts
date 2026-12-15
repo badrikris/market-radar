@@ -143,4 +143,12 @@ describe("value chain seed and query", () => {
     expect(out.players).toBe(PLAYERS.length);
     await db.close();
   });
+
+  it("builds a peer's path in step order from the segments", async () => {
+    const db = await testDb();
+    const { peerPath } = await import("@/lib/value-chain/diagram");
+    const path = peerPath(await getValueChain(db), "MPS");
+    expect(path.map((p) => p.codes.join("+"))).toEqual(["C0", "L2", "R4+", "D5+", "R4+", "U4", "R1"]);
+    await db.close();
+  });
 });

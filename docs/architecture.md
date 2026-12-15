@@ -266,7 +266,7 @@ Because each tick re-claims the due slot, a failed slot is retried on the next t
 
 ## STM value chain
 
-`/value-chain` shows a block diagram of the value chain (codes C0, U1-U4, D1-D5+) and adjacencies (L1-L3, R1-R5+) from the TNQ Adjacency Matrix.
+`/value-chain` shows an interactive block diagram (lenses: market size, TNQ position, priority, peer moves; hover preview; tabbed details panel) of the value chain (codes C0, U1-U4, D1-D5+) and adjacencies (L1-L3, R1-R5+) from the TNQ Adjacency Matrix.
 Tables (`db/migrations/0005_value_chain.sql`, `0005b_value_chain_v2.sql`): `value_chain_segments`, `market_size_estimates`, `market_size_sources`
 (every source row links to its estimate), `value_chain_players` and `value_chain_peer_moves`.
 

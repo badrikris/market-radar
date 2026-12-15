@@ -88,3 +88,6 @@ export function fmtDate(iso: string | null | undefined): string {
   const d = /^\d{4}-\d{2}-\d{2}$/.test(iso) ? new Date(`${iso}T12:00:00Z`) : new Date(iso);
   return new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", day: "numeric", month: "short", year: "numeric" }).format(d);
 }
+
+export const PLAYER_SELECTION_RULE =
+  "Key players are curated by the product team from the TNQ Adjacency Matrix and public sources: the largest or most cited providers for each piece, current owners shown in brackets. Each links to the page that supports its role. Checked 15 Dec 2026.";
