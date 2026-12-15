@@ -34,7 +34,7 @@ PGlite is single-process: do not run a script against the same `PGLITE_DIR` whil
 - `src/lib/feed/recommend.ts` — pure ranking functions (stages 2–7, explanations, preference learning). `service.ts` — all feed state actions. Use these; do not write feed state elsewhere.
 - `src/lib/eval/` — evaluation checks; `scripts/evaluate.ts`.
 - `src/lib/security/` — `url-safety.ts` (`checkUrlSafe`, `safeExternalHref`), `untrusted.ts` (wrap web text for prompts, injection detection).
-- `src/app/feed`, `src/app/intelligence` — the two pages. `src/components/shell` — header, `AppShell`, drawers (`openDrawer("settings" | "admin")`). `src/components/ui` — primitives.
+- `src/app/feed`, `src/app/intelligence`, `src/app/companies` (list + `[slug]` profile; read model in `src/lib/intel/companies.ts`) — the pages. `src/components/shell` — header, `AppShell`, drawers (`openDrawer("settings" | "admin")`). `src/components/ui` — primitives.
 - `docs/` — architecture, product principles, operations, sources.
 
 ## Rules

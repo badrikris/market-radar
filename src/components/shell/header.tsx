@@ -72,6 +72,7 @@ export function Header({ user, initialStatus }: { user: HeaderUser; initialStatu
   const nav = [
     { href: "/intelligence", label: "Market Intelligence" },
     { href: "/feed", label: "Market Feed", count: status.unread },
+    { href: "/companies", label: "Companies" },
   ];
 
   const runState = status.current ? "running" : status.lastRun?.status === "failed" ? "error" : status.lastRun?.status === "partial" ? "partial" : status.lastSuccessAt ? "ok" : "never";
