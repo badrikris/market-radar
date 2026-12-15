@@ -81,7 +81,7 @@ describe("run pieces (Run now toggles)", () => {
     expect(out.status).toBe("partial");
     expect(ran).toEqual(["market_sizing"]);
     const errors = (await db.query<{ agent: string; message: string }>("select agent, message from agent_errors")).rows;
-    expect(errors).toEqual([{ agent: "value_chain", message: "STM value chain failed" }]);
+    expect(errors).toEqual([{ agent: "value_chain", message: "Value chain failed" }]);
   });
 
   it("records a run as skipped when no selected piece has code yet", async () => {
@@ -90,7 +90,7 @@ describe("run pieces (Run now toggles)", () => {
     expect(out.status).toBe("skipped");
     const run = await runRow(db, out.runId ?? "");
     expect(run.status).toBe("skipped");
-    expect(run.stats.stagesSkipped).toContain("Market sizing sources (not built yet)");
+    expect(run.stats.stagesSkipped).toContain("Resources (not built yet)");
   });
 
   it("a scheduled piece-only run before any feed run is not recorded as the initial scan", async () => {

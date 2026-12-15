@@ -4,8 +4,8 @@
  */
 export const RUN_PIECES = [
   { id: "feed", label: "Market feed", description: "Collect sources, process new items, research, themes and the briefing. Company profiles are built from these signals." },
-  { id: "value_chain", label: "STM value chain", description: "Key players and market size for each part of the value chain." },
-  { id: "market_sizing", label: "Market sizing sources", description: "The sources behind each market size estimate." },
+  { id: "value_chain", label: "Value chain", description: "Key players and market size for each part of the value chain." },
+  { id: "market_sizing", label: "Resources", description: "Check the sources behind each market size estimate." },
 ] as const;
 
 export type RunPieceId = (typeof RUN_PIECES)[number]["id"];
