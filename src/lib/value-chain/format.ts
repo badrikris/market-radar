@@ -81,3 +81,10 @@ export function sizeQualifier(e: { method: string; measure: string; geography: s
 
 /** Paid market report summaries carry a visible low-reliability flag. */
 export const isLowReliabilityReport = (sources: { source_type: string }[]) => sources.some((s) => s.source_type === "market_report");
+
+/** "24 Aug 2026" from an ISO date (client-safe, UTC). */
+export function fmtDate(iso: string | null | undefined): string {
+  if (!iso) return "";
+  const d = /^\d{4}-\d{2}-\d{2}$/.test(iso) ? new Date(`${iso}T12:00:00Z`) : new Date(iso);
+  return new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", day: "numeric", month: "short", year: "numeric" }).format(d);
+}

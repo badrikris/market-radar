@@ -2,11 +2,10 @@ import { ExternalLink } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import type { VcEstimate, VcSegment, VcSource } from "@/lib/value-chain/queries";
 import Link from "next/link";
-import { DIRECTION_LABEL, formatUsdRange, isLowReliabilityReport, isStale, MEASURE_LABEL, METHOD_LABEL, segmentAnchor, SOURCE_TYPE_LABEL } from "@/lib/value-chain/format";
+import { DIRECTION_LABEL, fmtDate, formatUsdRange, isLowReliabilityReport, isStale, MEASURE_LABEL, METHOD_LABEL, SOURCE_TYPE_LABEL } from "@/lib/value-chain/format";
 import { cn } from "@/lib/utils";
-import { fmtDay } from "@/components/intelligence/bits";
 
-/** Server-rendered card for one value chain segment or adjacency. URLs arrive sanitised (safeExternalHref). */
+/** Details for one value chain segment or adjacency, shown in the side panel. URLs arrive sanitised (safeExternalHref). No hooks: safe in server and client components. */
 
 const CONF_TONE = { high: "success", medium: "brand", low: "warning" } as const;
 
@@ -27,8 +26,8 @@ function SourceLine({ s }: { s: VcSource }) {
       <ExtLink href={s.url} className={s.url ? "" : "font-medium"}>{s.title}</ExtLink>
       <span className="text-muted">
         {s.publisher ? ` · ${s.publisher}` : ""} · {SOURCE_TYPE_LABEL[s.source_type] ?? s.source_type}
-        {s.date_note ? ` · ${s.date_note}` : s.published_on ? ` · published ${fmtDay(s.published_on)}` : ""}
-        {s.accessed_on ? ` · checked ${fmtDay(s.accessed_on)}` : ""}
+        {s.date_note ? ` · ${s.date_note}` : s.published_on ? ` · published ${fmtDate(s.published_on)}` : ""}
+        {s.accessed_on ? ` · checked ${fmtDate(s.accessed_on)}` : ""}
       </span>
       {s.quoted_figure ? <span className="block text-fg">“{s.quoted_figure}”</span> : null}
       {!s.url && s.source_type === "internal_estimate" ? <span className="block text-muted">Internal file, no public link.</span> : null}
@@ -63,30 +62,25 @@ function Estimate({ e, primary }: { e: VcEstimate; primary?: boolean }) {
   );
 }
 
-export function SegmentCard({ s }: { s: VcSegment }) {
+export function SegmentDetail({ s }: { s: VcSegment }) {
   const others = s.estimates.filter((e) => e !== s.headline);
   return (
-    <section id={segmentAnchor(s.code)} aria-labelledby={`${segmentAnchor(s.code)}-title`} className="scroll-mt-20 rounded-lg border border-border bg-surface p-5">
-      <header className="flex flex-wrap items-start gap-x-3 gap-y-1">
+    <div>
+      <div className="flex flex-wrap items-center gap-1.5">
         <span className="rounded bg-brand-50 px-1.5 py-0.5 font-mono text-xs font-semibold text-brand-700 dark:bg-brand/15 dark:text-brand">{s.code}</span>
-        <div className="min-w-0 flex-1">
-          <h3 id={`${segmentAnchor(s.code)}-title`} className="font-semibold leading-snug">{s.name}</h3>
-          <p className="text-xs text-muted">
-            {DIRECTION_LABEL[s.direction]}
-            {s.direction !== "core" ? ` · ${s.steps_from_core} step${s.steps_from_core === 1 ? "" : "s"} from core` : ""}
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-1.5">
-          {s.kind === "adjacency" ? <Badge variant="outline">Adjacent market</Badge> : null}
-          {s.foothold ? <Badge variant="success">Foothold</Badge> : <Badge>New</Badge>}
-          {s.fit ? <Badge variant="outline" title="Right to win from TNQ's listed assets (1-3), team judgement">Fit {s.fit}/3</Badge> : null}
-          {s.priority_score !== null ? <Badge variant="outline" title="Fit × (5 − steps from core)">Priority {s.priority_score}</Badge> : null}
-        </div>
-      </header>
+        <span className="text-xs text-muted">
+          {DIRECTION_LABEL[s.direction]}
+          {s.direction !== "core" ? ` · ${s.steps_from_core} step${s.steps_from_core === 1 ? "" : "s"} from core` : ""}
+        </span>
+        <span className="flex-1" />
+        {s.kind === "adjacency" ? <Badge variant="outline">Adjacent market</Badge> : null}
+        {s.foothold ? <Badge variant="success">Foothold</Badge> : <Badge>New</Badge>}
+        {s.fit ? <Badge variant="outline">Fit {s.fit}/3</Badge> : null}
+        {s.priority_score !== null ? <Badge variant="outline">Priority {s.priority_score}</Badge> : null}
+      </div>
 
-      {s.description ? <p className="mt-3 text-sm text-muted">{s.description}</p> : null}
 
-      <div className="mt-4 grid gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+      <div className="mt-4 grid gap-6 md:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <div>
           <h4 className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted">Market size</h4>
           {s.headline && s.headline.measure !== "services_spend" ? (
@@ -150,6 +144,6 @@ export function SegmentCard({ s }: { s: VcSegment }) {
           ) : null}
         </div>
       ) : null}
-    </section>
+    </div>
   );
 }
