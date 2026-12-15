@@ -18,6 +18,7 @@
     "scheduler:tick": "tsx scripts/scheduler-tick.ts",
     "pipeline:run": "tsx scripts/run-pipeline.ts",
     "user:create": "tsx scripts/create-user.ts",
+    "user:reset-password": "tsx scripts/reset-password.ts",
     "eval": "tsx scripts/evaluate.ts"
   },
   "engines": {

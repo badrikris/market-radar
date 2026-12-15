@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { testDb, makeUser } from "./helpers";
-import { authenticate, AuthError, createSession, destroySession, registerUser, userForToken } from "@/lib/auth/users";
+import { authenticate, AuthError, createSession, destroySession, registerUser, resetPassword, userForToken } from "@/lib/auth/users";
 import { hashToken } from "@/lib/auth/password";
 import { RegisterInput, roleChangeProblem, safeNext, validateAdminSetting } from "@/lib/admin/validation";
 import { setUserRole, updateAdminSetting, updatePreferences, getMe } from "@/lib/admin/service";
@@ -172,5 +172,29 @@ describe("settings validation", () => {
     expect(me.assignedProducts).toEqual(["Proof Central", "Integrity Central"]);
     expect(me.preferences).toMatchObject({ explorationLevel: 0.8, archiveMode: "on_confirm", notifications: { briefing: false, material_updates: true } });
     expect(me.options.products.map((p) => p.name)).toContain("Proof Central");
+  });
+});
+
+describe("password reset", () => {
+  it("sets a new password, signs the account out everywhere and clears failed attempts", async () => {
+    const db = await testDb();
+    const u = await registerUser(db, { email: "admin@example.com", name: "A", password: PW }, env({}));
+    const { token } = await createSession(db, u.id);
+    await expectAuthError(authenticate(db, "admin@example.com", "wrong password here"), 401);
+    const NEW = "a brand new long password";
+    await resetPassword(db, "Admin@Example.com ", NEW);
+    expect(await userForToken(db, token)).toBeNull();
+    const fails = (await db.query("select 1 from login_attempts where email = $1 and not success", ["admin@example.com"])).rows;
+    expect(fails).toHaveLength(0);
+    await expectAuthError(authenticate(db, "admin@example.com", PW), 401);
+    expect((await authenticate(db, "admin@example.com", NEW)).role).toBe("admin");
+  });
+
+  it("rejects unknown accounts and short passwords without changing anything", async () => {
+    const db = await testDb();
+    await registerUser(db, { email: "a@example.com", name: "A", password: PW }, env({}));
+    await expectAuthError(resetPassword(db, "nobody@example.com", "long enough password"), 404);
+    await expectAuthError(resetPassword(db, "a@example.com", "short"), 400);
+    expect((await authenticate(db, "a@example.com", PW)).email).toBe("a@example.com");
   });
 });

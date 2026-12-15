@@ -49,6 +49,23 @@ export async function registerUser(db: Db, input: { email: string; name: string;
   return { id: r.rows[0].id, email, name: input.name, role, assignedProducts: [], previousVisitAt: null };
 }
 
+/**
+ * Sets a new password for an existing account (admin recovery from the command line).
+ * Signs the account out everywhere and clears recent failed sign-in attempts.
+ */
+export async function resetPassword(db: Db, emailRaw: string, password: string): Promise<void> {
+  const email = normaliseEmail(emailRaw);
+  const problem = passwordProblems(password);
+  if (problem) throw new AuthError(problem);
+  const hash = await hashPassword(password);
+  await db.tx(async (t) => {
+    const r = await t.query<{ id: string }>("update users set password_hash = $1 where email = $2 returning id", [hash, email]);
+    if (!r.rows[0]) throw new AuthError("No account with this email.", 404);
+    await t.query("delete from sessions where user_id = $1", [r.rows[0].id]);
+    await t.query("delete from login_attempts where email = $1 and not success", [email]);
+  });
+}
+
 export async function authenticate(db: Db, emailRaw: string, password: string, ip?: string | null): Promise<SessionUser> {
   const email = normaliseEmail(emailRaw);
   const recentFails = (await db.query<{ n: number }>("select count(*)::int as n from login_attempts where email = $1 and not success and created_at > now() - interval '15 minutes'", [email])).rows[0].n;
