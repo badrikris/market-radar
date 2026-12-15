@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth/current";
+import { loginDisabled } from "@/lib/auth/users";
 import { getDb } from "@/lib/db/client";
 import { getAppStatus } from "@/lib/status/status";
 import { Header } from "./header";
@@ -11,7 +12,7 @@ export async function AppShell({ children }: { children: React.ReactNode }) {
   const status = await getAppStatus(await getDb(), user.id);
   return (
     <>
-      <Header user={{ name: user.name, email: user.email, role: user.role }} initialStatus={status} />
+      <Header user={{ name: user.name, email: user.email, role: user.role, loginDisabled: loginDisabled() }} initialStatus={status} />
       <main className="mx-auto max-w-[1400px] px-4 py-5">{children}</main>
     </>
   );

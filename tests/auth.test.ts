@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { testDb, makeUser } from "./helpers";
-import { authenticate, AuthError, createSession, destroySession, registerUser, resetPassword, userForToken } from "@/lib/auth/users";
+import { authenticate, AuthError, createSession, destroySession, loginDisabled, registerUser, resetPassword, resolveUser, userForToken } from "@/lib/auth/users";
 import { hashToken } from "@/lib/auth/password";
 import { completePasswordReset, requestPasswordReset } from "@/lib/auth/reset";
 import { appBaseUrl, createEmailSender, emailMissingSettings } from "@/lib/email/send";
@@ -267,5 +267,38 @@ describe("password reset by email", () => {
     expect(JSON.parse(String(calls[0].init.body))).toMatchObject({ from: "radar@example.com", to: ["a@example.com"] });
     const failing = (async () => new Response("bad", { status: 422 })) as unknown as typeof fetch;
     await expect(createEmailSender(env({ RESEND_API_KEY: "k", EMAIL_FROM: "x@example.com" }), failing)({ to: "a@example.com", subject: "S", text: "T" })).rejects.toThrow("422");
+  });
+});
+
+describe("sign-in turned off (LOGIN_DISABLED)", () => {
+  it("is off only when LOGIN_DISABLED is exactly true", () => {
+    expect(loginDisabled(env({}))).toBe(false);
+    expect(loginDisabled(env({ LOGIN_DISABLED: "1" }))).toBe(false);
+    expect(loginDisabled(env({ LOGIN_DISABLED: "true" }))).toBe(true);
+  });
+
+  it("still requires a valid session when sign-in is on", async () => {
+    const db = await testDb();
+    expect(await resolveUser(db, undefined, env({}))).toBeNull();
+  });
+
+  it("uses the first ADMIN_EMAILS account for every visitor", async () => {
+    const db = await testDb();
+    await registerUser(db, { email: "boss@example.com", name: "Boss", password: PW }, env({ ADMIN_EMAILS: "boss@example.com" }));
+    const u = await resolveUser(db, undefined, env({ LOGIN_DISABLED: "true", ADMIN_EMAILS: "Boss@example.com, other@example.com" }));
+    expect(u?.email).toBe("boss@example.com");
+    expect(u?.role).toBe("admin");
+  });
+
+  it("creates one passwordless shared administrator when no account exists", async () => {
+    const db = await testDb();
+    const e = env({ LOGIN_DISABLED: "true" });
+    const a = await resolveUser(db, "ignored", e);
+    const b = await resolveUser(db, null, e);
+    expect(a?.role).toBe("admin");
+    expect(b?.id).toBe(a?.id);
+    const rows = (await db.query<{ password_hash: string | null }>("select password_hash from users")).rows;
+    expect(rows).toEqual([{ password_hash: null }]);
+    await expectAuthError(authenticate(db, a!.email, ""), 401);
   });
 });

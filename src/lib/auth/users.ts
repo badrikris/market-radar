@@ -97,6 +97,36 @@ export async function userForToken(db: Db, token: string | undefined | null): Pr
   return u ? { id: u.id, email: u.email, name: u.name, role: u.role, assignedProducts: u.assigned_products, previousVisitAt: u.previous_visit_at } : null;
 }
 
+/** LOGIN_DISABLED=true turns sign-in off: every visitor uses one shared administrator account. */
+export function loginDisabled(env = process.env): boolean {
+  return env.LOGIN_DISABLED === "true";
+}
+
+const SHARED_EMAIL = "shared@market-radar.local";
+
+/**
+ * The account used by every visitor while sign-in is off: the first ADMIN_EMAILS account if it exists,
+ * otherwise an existing administrator, otherwise a passwordless shared administrator created here.
+ */
+export async function sharedUser(db: Db, env = process.env): Promise<SessionUser> {
+  type Row = { id: string; email: string; name: string; role: "admin" | "user"; assigned_products: string[]; previous_visit_at: string | null };
+  const cols = "id, email, name, role, assigned_products, previous_visit_at";
+  const first = (env.ADMIN_EMAILS ?? "").split(",").map(normaliseEmail).filter(Boolean)[0];
+  let u = first ? (await db.query<Row>(`select ${cols} from users where email = $1`, [first])).rows[0] : undefined;
+  u ??= (await db.query<Row>(`select ${cols} from users where role = 'admin' order by created_at limit 1`)).rows[0];
+  if (!u) {
+    await db.query("insert into users(email, name, role) values ($1, 'Shared', 'admin') on conflict (email) do nothing", [SHARED_EMAIL]);
+    u = (await db.query<Row>(`select ${cols} from users where email = $1`, [SHARED_EMAIL])).rows[0];
+    await db.query("insert into user_preferences(user_id) values ($1) on conflict do nothing", [u.id]);
+  }
+  return { id: u.id, email: u.email, name: u.name, role: "admin", assignedProducts: u.assigned_products, previousVisitAt: u.previous_visit_at };
+}
+
+/** The signed-in user for a session token, or the shared account while sign-in is off. */
+export async function resolveUser(db: Db, token: string | undefined | null, env = process.env): Promise<SessionUser | null> {
+  return loginDisabled(env) ? sharedUser(db, env) : userForToken(db, token);
+}
+
 export async function destroySession(db: Db, token: string) {
   await db.query("delete from sessions where id = $1", [hashToken(token)]);
 }

@@ -1,5 +1,7 @@
+import { redirect } from "next/navigation";
 import type { Metadata } from "next";
 import { emailMissingSettings } from "@/lib/email/send";
+import { loginDisabled } from "@/lib/auth/users";
 import { AuthCard } from "../auth-card";
 import { ForgotForm } from "./forgot-form";
 
@@ -7,6 +9,7 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Forgot password" };
 
 export default function ForgotPasswordPage() {
+  if (loginDisabled()) redirect("/");
   const missing = emailMissingSettings();
   return (
     <AuthCard>

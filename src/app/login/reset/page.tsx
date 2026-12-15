@@ -1,4 +1,6 @@
+import { redirect } from "next/navigation";
 import type { Metadata } from "next";
+import { loginDisabled } from "@/lib/auth/users";
 import { AuthCard } from "../auth-card";
 import { ResetForm } from "./reset-form";
 
@@ -6,6 +8,7 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Set a new password" };
 
 export default async function ResetPasswordPage({ searchParams }: { searchParams: Promise<{ token?: string }> }) {
+  if (loginDisabled()) redirect("/");
   const { token } = await searchParams;
   return (
     <AuthCard>
