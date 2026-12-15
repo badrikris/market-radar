@@ -130,11 +130,18 @@ export async function createOrganisation(db: Db, o: z.output<typeof Organisation
 
 export async function updateOrganisation(db: Db, id: string, o: z.output<typeof OrganisationPatch>) {
   const map: Record<string, [string, unknown]> = {};
+  let aliases = o.aliases;
   if (o.name !== undefined) {
     map.name = ["name", o.name];
     map.slug = ["slug", slugify(o.name)];
+    // Keep the old name as an alias so signals stored under it still count for this organisation.
+    const prev = (await db.query<{ name: string; aliases: string[] }>("select name, aliases from organisations where id = $1", [id])).rows[0];
+    if (prev && prev.name !== o.name) {
+      const base = aliases ?? prev.aliases;
+      aliases = base.some((a) => a.toLowerCase() === prev.name.toLowerCase()) ? base : [...base, prev.name];
+    }
   }
-  if (o.aliases !== undefined) map.aliases = ["aliases", o.aliases];
+  if (aliases !== undefined) map.aliases = ["aliases", aliases];
   if (o.orgType !== undefined) map.org_type = ["org_type", o.orgType];
   if (o.website !== undefined) map.website = ["website", o.website];
   if (o.logoUrl !== undefined) map.logo_url = ["logo_url", o.logoUrl];

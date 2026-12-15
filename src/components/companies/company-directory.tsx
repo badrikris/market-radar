@@ -11,7 +11,7 @@ import { humanise } from "@/lib/utils";
 
 export function Importance({ n }: { n: number }) {
   return (
-    <span className="inline-flex items-center gap-0.5" role="img" aria-label={`Strategic importance ${n} of 5`} title={`Strategic importance ${n}/5`}>
+    <span className="inline-flex items-center gap-0.5" role="img" aria-label={`TNQ strategic importance ${n} of 5, set by an admin`} title={`TNQ strategic importance ${n}/5, set by an admin`}>
       {[1, 2, 3, 4, 5].map((i) => <Star key={i} className={i <= n ? "size-3 fill-brand text-brand" : "size-3 text-border"} aria-hidden />)}
     </span>
   );
@@ -25,8 +25,8 @@ const latestTime = (c: CompanyListItem) => {
 };
 
 /** Filterable list of every organisation; each row opens the full profile page. */
-export function CompanyDirectory({ companies, labels }: { companies: CompanyListItem[]; labels: { themes: Record<string, string> } }) {
-  const [q, setQ] = useState("");
+export function CompanyDirectory({ companies, labels, initialQ = "" }: { companies: CompanyListItem[]; labels: { themes: Record<string, string> }; initialQ?: string }) {
+  const [q, setQ] = useState(initialQ);
   const [type, setType] = useState("all");
   const [watchOnly, setWatchOnly] = useState(false);
   const [sort, setSort] = useState<Sort>("activity");
@@ -36,7 +36,7 @@ export function CompanyDirectory({ companies, labels }: { companies: CompanyList
     const needle = q.trim().toLowerCase();
     const out = companies.filter((c) => (type === "all" || c.org_type === type) && (!watchOnly || c.on_watchlist) && (!needle || c.name.toLowerCase().includes(needle)));
     const by: Record<Sort, (a: CompanyListItem, b: CompanyListItem) => number> = {
-      activity: (a, b) => b.signals_90d - a.signals_90d || b.signals_total - a.signals_total || a.name.localeCompare(b.name),
+      activity: (a, b) => Number(b.on_watchlist) - Number(a.on_watchlist) || b.signals_90d - a.signals_90d || b.signals_total - a.signals_total || a.name.localeCompare(b.name),
       importance: (a, b) => b.strategic_importance - a.strategic_importance || a.name.localeCompare(b.name),
       name: (a, b) => a.name.localeCompare(b.name),
       latest: (a, b) => latestTime(b) - latestTime(a) || a.name.localeCompare(b.name),
@@ -47,7 +47,7 @@ export function CompanyDirectory({ companies, labels }: { companies: CompanyList
   if (!companies.length) {
     return (
       <EmptyState icon={<Building2 />} title="No organisations yet">
-        An administrator can add organisations in Settings. Organisations found in collected news are added after a run.
+        An administrator can add organisations in Settings.
       </EmptyState>
     );
   }
@@ -69,7 +69,7 @@ export function CompanyDirectory({ companies, labels }: { companies: CompanyList
         <label className="flex items-center gap-2 text-sm">
           <span className="text-muted">Sort</span>
           <Select value={sort} onChange={(e) => setSort(e.target.value as Sort)}>
-            <option value="activity">Most active (90 days)</option>
+            <option value="activity">Watchlist, then most active (90 days)</option>
             <option value="latest">Latest development</option>
             <option value="importance">Strategic importance</option>
             <option value="name">Name</option>

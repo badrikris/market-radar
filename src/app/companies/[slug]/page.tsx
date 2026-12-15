@@ -10,7 +10,7 @@ import { ActivityBars } from "@/components/companies/activity-bars";
 import { fmtDay, isHttp, Monogram, SectionHeader, SourceLink } from "@/components/intelligence/bits";
 import { getCurrentUser } from "@/lib/auth/current";
 import { getDb } from "@/lib/db/client";
-import { getCompanyProfile } from "@/lib/intel/companies";
+import { getCompanyProfile, SOURCE_LIMIT } from "@/lib/intel/companies";
 import type { SignalRef } from "@/lib/intel/queries";
 import { humanise } from "@/lib/utils";
 import { THEMES } from "@/lib/config/taxonomy";
@@ -21,7 +21,8 @@ type Params = Promise<{ slug: string }>;
 
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
   const { slug } = await params;
-  return { title: `${humanise(slug.replace(/-/g, " "))} · Company profile` };
+  const name = /^[a-z0-9-]{1,120}$/.test(slug) ? (await (await getDb()).query<{ name: string }>("select name from organisations where slug = $1", [slug])).rows[0]?.name : undefined;
+  return { title: name ? `${name} · Company profile` : "Company profile" };
 }
 
 function Stat({ label, value }: { label: string; value: React.ReactNode }) {
@@ -101,7 +102,7 @@ export default async function CompanyProfilePage({ params }: { params: Params })
 
         <section aria-labelledby="where" className="grid gap-8 md:grid-cols-3">
           <div>
-            <SectionHeader id="where" title="Value chain presence" />
+            <SectionHeader id="where" title="Value chain stages in its news" kicker="Mentioned in signals about it" />
             <Counts rows={c.stages.map((s) => ({ label: humanise(s.stage), n: s.n }))} empty="No value chain stages tagged yet." />
           </div>
           <div>
@@ -115,15 +116,18 @@ export default async function CompanyProfilePage({ params }: { params: Params })
         </section>
 
         <section aria-labelledby="timeline">
-          <SectionHeader id="timeline" title="Timeline" kicker="By event date, newest first" />
+          <SectionHeader id="timeline" title="Timeline" kicker="By date reported, newest first. Headlines are the source's own." />
           {c.timeline.length ? (
             <ol className="relative space-y-4 border-l border-border pl-4">
               {c.timeline.slice(0, 30).map((s) => (
                 <li key={s.id}>
                   <span className="absolute -left-[5px] mt-1.5 size-2.5 rounded-full border-2 border-surface bg-brand" aria-hidden />
-                  <p className="text-xs text-muted">{fmtDay(s.event_date ?? s.publication_date)} · {humanise(s.category)}</p>
-                  <SourceLink signal={s} showMeta={false} className="font-medium" />
-                  <p className="mt-0.5 text-sm text-muted">{s.factual_summary}</p>
+                  <p className="text-xs text-muted">
+                    Reported {fmtDay(s.publication_date)} · {humanise(s.category)}
+                    {s.event_date && s.publication_date && s.event_date.slice(0, 10) !== s.publication_date.slice(0, 10) ? ` · Event date ${fmtDay(s.event_date)}` : ""}
+                  </p>
+                  <SourceLink signal={{ ...s, headline: s.original_headline || s.headline }} showMeta={false} className="font-medium" />
+                  <p className="mt-0.5 text-sm text-muted">{s.ai_written ? <span className="mr-1 text-[11px] font-medium uppercase tracking-wide">AI-written summary of the source:</span> : null}{s.factual_summary}</p>
                   <p className="text-xs text-muted">Source: {s.source_name}</p>
                 </li>
               ))}
@@ -152,6 +156,7 @@ export default async function CompanyProfilePage({ params }: { params: Params })
               </tbody>
             </table>
           ) : <p className="text-sm text-muted">No sources yet.</p>}
+          {c.stats.sources > c.sources.length && c.sources.length === SOURCE_LIMIT ? <p className="mt-2 text-xs text-muted">Top {c.sources.length} of {c.stats.sources} sources, by number of developments.</p> : null}
         </section>
       </article>
     </AppShell>

@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { makeUser, testDb } from "./helpers";
 import { seedSignal } from "./intelligence.fixtures";
-import { getCompanyProfile, listCompanies } from "@/lib/intel/companies";
+import { findCompanySlug, getCompanyProfile, listCompanies } from "@/lib/intel/companies";
+import { updateOrganisation } from "@/lib/admin/service";
 import { follow } from "@/lib/feed/service";
 
 describe("company profiles", () => {
@@ -56,5 +57,55 @@ describe("company profiles", () => {
     const u = await makeUser(db, "pm@example.com");
     expect(await getCompanyProfile(db, u.id, "no-such-company")).toBeNull();
     expect(await getCompanyProfile(db, u.id, "'; drop table organisations; --")).toBeNull();
+  });
+
+  it("counts by date reported, so a future event date is not the latest or recent", async () => {
+    const db = await testDb();
+    const u = await makeUser(db, "pm@example.com");
+    const now = new Date("2026-12-15T06:00:00Z");
+    const past = await seedSignal(db, { headline: "Wiley old news", url: "https://a.example.org/1", orgs: ["Wiley"] });
+    const future = await seedSignal(db, { headline: "Wiley announces 2027 conference", url: "https://a.example.org/2", orgs: ["Wiley"] });
+    await db.query("update market_signals set publication_date = '2026-12-10T00:00Z', discovered_at = '2026-12-10T00:00Z', event_date = '2026-12-10T00:00Z' where id = $1", [past]);
+    await db.query("update market_signals set publication_date = '2026-08-01T00:00Z', discovered_at = '2026-08-01T00:00Z', event_date = '2027-03-10T00:00Z' where id = $1", [future]);
+    const p = (await getCompanyProfile(db, u.id, "wiley", now))!;
+    expect(p.stats.signals_90d).toBe(1);
+    expect(p.stats.last_seen?.slice(0, 10)).toBe("2026-12-10");
+    expect(p.timeline[0].headline).toBe("Wiley old news");
+    expect(p.activity.reduce((n, m) => n + m.n, 0)).toBe(2);
+  });
+
+  it("buckets months in India time", async () => {
+    const db = await testDb();
+    const u = await makeUser(db, "pm@example.com");
+    const id = await seedSignal(db, { headline: "Wiley late-night news", url: "https://a.example.org/3", orgs: ["Wiley"] });
+    // 30 Nov 20:00 UTC is 1 Dec 01:30 in India, which is how the date is shown.
+    await db.query("update market_signals set publication_date = '2026-11-30T20:00Z', discovered_at = '2026-11-30T20:00Z', event_date = null where id = $1", [id]);
+    const p = (await getCompanyProfile(db, u.id, "wiley", new Date("2026-12-15T06:00:00Z")))!;
+    expect(p.activity.at(-1)).toEqual({ month: "2026-12", n: 1 });
+    expect(p.activity.at(-2)).toEqual({ month: "2026-11", n: 0 });
+    expect(p.activity[0].month).toBe("2026-01");
+  });
+
+  it("counts signals stored under an alias and keeps history after a rename", async () => {
+    const db = await testDb();
+    const u = await makeUser(db, "pm@example.com");
+    await seedSignal(db, { headline: "Elsevier news", url: "https://a.example.org/4", orgs: ["Elsevier"] });
+    await seedSignal(db, { headline: "Editorial Manager update", url: "https://a.example.org/5", orgs: ["Editorial Manager"] });
+    const org = (await db.query<{ id: string; aliases: string[] }>("select id, aliases from organisations where name = 'Elsevier'")).rows[0];
+    expect(org.aliases).toContain("Editorial Manager");
+    expect((await getCompanyProfile(db, u.id, "elsevier"))!.stats.signals_total).toBe(2);
+    expect((await listCompanies(db, u.id)).find((c) => c.name === "Elsevier")!.signals_total).toBe(2);
+
+    await updateOrganisation(db, org.id, { name: "Elsevier B.V." });
+    const renamed = (await getCompanyProfile(db, u.id, "elsevier-b-v"))!;
+    expect(renamed.organisation.aliases).toContain("Elsevier");
+    expect(renamed.stats.signals_total).toBe(2);
+  });
+
+  it("finds a profile from a name or alias, ignoring case", async () => {
+    const db = await testDb();
+    expect(await findCompanySlug(db, "elsevier")).toBe("elsevier");
+    expect(await findCompanySlug(db, "editorial manager")).toBe("elsevier");
+    expect(await findCompanySlug(db, "Nobody Inc")).toBeNull();
   });
 });

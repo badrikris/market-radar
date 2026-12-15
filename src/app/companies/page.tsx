@@ -10,7 +10,9 @@ import { THEMES } from "@/lib/config/taxonomy";
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Company Profiles" };
 
-export default async function CompaniesPage() {
+export default async function CompaniesPage({ searchParams }: { searchParams: Promise<{ q?: string | string[] }> }) {
+  const rawQ = (await searchParams).q;
+  const initialQ = (Array.isArray(rawQ) ? rawQ[0] : rawQ)?.slice(0, 200) ?? "";
   const user = await getCurrentUser();
   if (!user) redirect("/login");
   const db = await getDb();
@@ -24,9 +26,9 @@ export default async function CompaniesPage() {
         <div className="border-b border-border pb-3">
           <p className="text-[11px] font-medium uppercase tracking-wider text-muted">Organisations</p>
           <h1 className="text-xl font-semibold tracking-tight">Company profiles</h1>
-          <p className="mt-1 text-sm text-muted">Every organisation Market Radar tracks or has found in collected news. Counts and developments come from collected source articles.</p>
+          <p className="mt-1 text-sm text-muted">Every organisation in Market Radar. Counts and developments come from articles the market feed has collected that name the company or one of its aliases.</p>
         </div>
-        <CompanyDirectory companies={companies} labels={{ themes: themeLabels }} />
+        <CompanyDirectory companies={companies} labels={{ themes: themeLabels }} initialQ={initialQ} />
       </div>
     </AppShell>
   );
