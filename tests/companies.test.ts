@@ -131,7 +131,7 @@ describe("company profiles", () => {
     await db.query("update organisations set aliases = aliases || array['ScholarOne'] where name = 'Clarivate'");
     await db.query("update organisations set aliases = '{}' where name = 'Silverchair'");
     await db.query("update organisations set aliases = aliases || array['Informa'] where name = 'Taylor & Francis'");
-    const sql = readFileSync(join(process.cwd(), "db/migrations/0006_company_alias_fixes.sql"), "utf8");
+    const sql = readFileSync(join(process.cwd(), "db/migrations/0007_company_alias_fixes.sql"), "utf8");
     await db.exec(sql);
     await db.exec(sql);
     const a = Object.fromEntries((await db.query<{ name: string; aliases: string[] }>("select name, aliases from organisations")).rows.map((r) => [r.name, r.aliases]));
