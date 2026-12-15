@@ -197,6 +197,7 @@ The header shows the configuration state to all users without revealing any secr
 | `npm run worker` | Long-running scheduler worker |
 | `npm run pipeline:run` | Run the pipeline once now (manual slot) |
 | `npm run user:create -- --email a@example.com --name "A Person" [--admin]` | Create a user from the command line (works when registration is closed; password from `MR_PASSWORD` or stdin) |
+| `npm run user:reset-password -- --email a@example.com` | Set a new password for an existing account and sign it out everywhere (password from a hidden prompt, `MR_PASSWORD` or stdin) |
 | `npm run eval --` | Run the Evaluator against stored outputs (findings appear in **Operations → Evaluations**) |
 
 ## Tests

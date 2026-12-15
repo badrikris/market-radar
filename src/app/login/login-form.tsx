@@ -82,7 +82,10 @@ export function LoginForm({ next, domains, registrationOpen, initialMode }: { ne
           ) : null}
         </div>
         <div className="space-y-1.5">
-          <Label htmlFor="password">Password</Label>
+          <div className="flex items-baseline justify-between">
+            <Label htmlFor="password">Password</Label>
+            {mode === "login" ? <a href="/login/forgot" className="text-xs text-brand-700 hover:underline dark:text-brand">Forgot password?</a> : null}
+          </div>
           <Input id="password" type="password" autoComplete={mode === "login" ? "current-password" : "new-password"} value={password}
             onChange={(e) => setPassword(e.target.value)} required minLength={mode === "register" ? 12 : 1} aria-describedby={mode === "register" ? "pw-hint" : undefined} />
           {mode === "register" ? (
