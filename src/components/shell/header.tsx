@@ -13,7 +13,7 @@ import { AdminDrawer, type AdminTab } from "@/components/admin/admin-drawer";
 import type { AppStatus } from "@/lib/status/status";
 import { cn, formatDateTime, timeAgo } from "@/lib/utils";
 
-export interface HeaderUser { name: string; email: string; role: "admin" | "user" }
+export interface HeaderUser { name: string; email: string; role: "admin" | "user"; loginDisabled?: boolean }
 
 export function Header({ user, initialStatus }: { user: HeaderUser; initialStatus: AppStatus }) {
   const pathname = usePathname();
@@ -136,15 +136,19 @@ export function Header({ user, initialStatus }: { user: HeaderUser; initialStatu
             >
               <Sun className="dark:hidden" /><Moon className="hidden dark:block" /> Toggle theme
             </DropdownItem>
-            <DropdownSeparator />
-            <DropdownItem
-              onSelect={async () => {
-                await fetch("/api/auth/logout", { method: "POST" });
-                window.location.href = "/login";
-              }}
-            >
-              <LogOut /> Sign out
-            </DropdownItem>
+            {user.loginDisabled ? null : (
+              <>
+                <DropdownSeparator />
+                <DropdownItem
+                  onSelect={async () => {
+                    await fetch("/api/auth/logout", { method: "POST" });
+                    window.location.href = "/login";
+                  }}
+                >
+                  <LogOut /> Sign out
+                </DropdownItem>
+              </>
+            )}
           </DropdownContent>
         </Dropdown>
       </div>

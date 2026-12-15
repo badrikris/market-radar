@@ -194,3 +194,8 @@ export const ENV_VARS: { name: string; group: "ai" | "search" | "runtime" | "tel
 export function envPresence(group: "ai" | "search" | "runtime" | "telegram", env: NodeJS.ProcessEnv = process.env): EnvVarStatus[] {
   return ENV_VARS.filter((v) => v.group === group).map((v) => ({ name: v.name, present: !!env[v.name]?.trim(), purpose: v.purpose }));
 }
+export const ForgotPasswordInput = z.object({ email: z.string().trim().min(3).max(200) });
+export const ResetPasswordInput = z.object({
+  token: z.string().min(20).max(200),
+  password: z.string().min(12, "Use at least 12 characters.").max(200),
+});

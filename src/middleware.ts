@@ -4,6 +4,8 @@ import { NextResponse, type NextRequest } from "next/server";
 export function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
   if (pathname.startsWith("/login") || pathname.startsWith("/api/") || pathname.startsWith("/_next") || pathname === "/favicon.ico" || pathname.startsWith("/brand")) return NextResponse.next();
+  // LOGIN_DISABLED=true: no sign-in; the server uses one shared account (src/lib/auth/users.ts).
+  if (process.env.LOGIN_DISABLED === "true") return NextResponse.next();
   if (!req.cookies.get("mr_session")) {
     const url = req.nextUrl.clone();
     url.pathname = "/login";
