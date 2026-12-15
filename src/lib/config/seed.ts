@@ -1,4 +1,5 @@
 import type { Db } from "@/lib/db/types";
+import { seedValueChain } from "@/lib/value-chain/seed";
 
 type OrgSeed = [name: string, type: string, importance: number, aliases?: string[], website?: string];
 
@@ -162,4 +163,5 @@ export async function seedDefaults(db: Db) {
   }
   for (const k of DEFAULT_KEYWORDS) await db.query("insert into watchlists(kind, value) values ('keyword', $1) on conflict do nothing", [k]);
   for (const t of DEFAULT_TECHNOLOGIES) await db.query("insert into watchlists(kind, value) values ('technology', $1) on conflict do nothing", [t]);
+  await seedValueChain(db);
 }
