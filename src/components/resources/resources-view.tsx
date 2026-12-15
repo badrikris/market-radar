@@ -3,8 +3,8 @@ import { AlertTriangle, BookOpen, ExternalLink } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/ui/states";
 import { safeExternalHref } from "@/lib/security/url-safety";
+import { formatUsdRange, isStale, MEASURE_LABEL } from "@/lib/value-chain/format";
 import {
-  formatUsd,
   METHOD_LABEL,
   SOURCE_TYPE_LABEL,
   SOURCE_TYPES,
@@ -19,9 +19,19 @@ import {
 const fmtDay = (d: string | null) => (d ? new Date(`${d}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }) : null);
 const typeLabel = (t: string) => SOURCE_TYPE_LABEL[t as SourceType] ?? t;
 
+/** "$21.2B (2024) · US · End market · Third-party report · medium confidence" */
 function estimateText(e: ResourceEstimate) {
-  const size = formatUsd(e.low_usd, e.high_usd);
-  return [size ?? "Size not stated", e.year ? `(${e.year})` : null, e.method ? `· ${METHOD_LABEL[e.method] ?? e.method}` : null, e.confidence ? `· ${e.confidence} confidence` : null].filter(Boolean).join(" ");
+  const size = formatUsdRange(e.low_usd, e.high_usd);
+  const where = [e.geography && e.geography !== "Global" ? e.geography : null, e.measure && e.measure !== "services_spend" ? MEASURE_LABEL[e.measure] ?? e.measure : null].filter(Boolean).join(" · ");
+  return [
+    size ?? "Size not stated",
+    e.year ? `(${e.year})` : null,
+    where ? `· ${where}` : null,
+    e.method ? `· ${METHOD_LABEL[e.method] ?? e.method}` : null,
+    e.confidence ? `· ${e.confidence} confidence` : null,
+  ]
+    .filter(Boolean)
+    .join(" ");
 }
 
 const selectCls = "h-9 rounded-md border border-border bg-surface px-2 text-sm focus:border-brand focus:outline-none focus-visible:ring-2 focus-visible:ring-brand/40";
@@ -64,6 +74,11 @@ function SourceItem({ s }: { s: ResourceGroup["sources"][number] }) {
   const href = internal ? null : safeExternalHref(s.url);
   const published = fmtDay(s.published_on);
   const accessed = fmtDay(s.accessed_on);
+  const dateText = published ? `Published ${published}` : s.date_note ? s.date_note.charAt(0).toUpperCase() + s.date_note.slice(1) : "Publication date not stated";
+  // Age of the figure: the publication year, else the year of the estimate it supports.
+  const figureYear = s.published_on ? Number(s.published_on.slice(0, 4)) : s.estimate?.year ?? null;
+  const stale = !internal && isStale(figureYear);
+  const lowReliability = !internal && s.reliability === "low";
   return (
     <li className="border-t border-border py-4 first:border-t-0">
       <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
@@ -76,10 +91,14 @@ function SourceItem({ s }: { s: ResourceGroup["sources"][number] }) {
         ) : (
           <span className="font-medium">{s.title}</span>
         )}
-        <Badge variant={internal ? "warning" : "default"}>{typeLabel(s.source_type)}</Badge>
+        <Badge variant={internal || lowReliability ? "warning" : "default"}>
+          {typeLabel(s.source_type)}
+          {lowReliability ? ", low reliability" : ""}
+        </Badge>
+        {stale ? <Badge variant="warning">Older than 3 years</Badge> : null}
       </div>
       <p className="mt-1 text-xs text-muted">
-        {[s.publisher, published ? `Published ${published}` : "Publication date not stated", accessed ? `Accessed ${accessed}` : null, href || internal ? null : "No public link"].filter(Boolean).join(" · ")}
+        {[s.publisher, dateText, accessed ? `Accessed ${accessed}` : null, href || internal ? null : "No public link"].filter(Boolean).join(" · ")}
       </p>
       <dl className="mt-2 grid gap-x-4 gap-y-1 text-sm sm:grid-cols-[9rem_1fr]">
         {s.quoted_figure ? (

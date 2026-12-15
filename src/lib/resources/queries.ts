@@ -1,5 +1,6 @@
 import type { Db } from "@/lib/db/types";
 import { safeExternalHref } from "@/lib/security/url-safety";
+import { METHOD_LABEL, SOURCE_TYPE_LABEL as VC_SOURCE_TYPE_LABEL } from "@/lib/value-chain/format";
 
 /**
  * Market sizing resources: every source behind a market size on the value chain page, grouped by segment.
@@ -9,25 +10,9 @@ import { safeExternalHref } from "@/lib/security/url-safety";
 export const SOURCE_TYPES = ["market_report", "annual_report", "company_filing", "academic_study", "industry_body", "press", "company_website", "internal_estimate"] as const;
 export type SourceType = (typeof SOURCE_TYPES)[number];
 
-export const SOURCE_TYPE_LABEL: Record<SourceType, string> = {
-  market_report: "Market report",
-  annual_report: "Annual report",
-  company_filing: "Company filing",
-  academic_study: "Academic study",
-  industry_body: "Industry body",
-  press: "Press",
-  company_website: "Company website",
-  internal_estimate: "TNQ estimate",
-};
-
-export const METHOD_LABEL: Record<string, string> = {
-  report_est: "Third-party report estimate",
-  our_est: "Our estimate",
-  top_down: "Top-down estimate",
-  bottom_up: "Bottom-up estimate",
-  academic: "Academic estimate",
-  filing: "Company filing",
-};
+/** Shared with the value chain page so both pages use the same words. */
+export const SOURCE_TYPE_LABEL: Record<string, string> = { ...VC_SOURCE_TYPE_LABEL, internal_estimate: "TNQ estimate" };
+export { METHOD_LABEL };
 
 export interface ResourceSegment {
   code: string;
@@ -47,6 +32,10 @@ export interface ResourceEstimate {
   method: string | null;
   is_headline: boolean;
   confidence: "low" | "medium" | "high" | null;
+  /** e.g. "Global", "US". Null when not recorded. */
+  geography?: string | null;
+  /** services_spend, end_market, company_revenue, imputed_cost, broader_market. */
+  measure?: string | null;
 }
 
 export interface ResourceSource {
@@ -61,6 +50,9 @@ export interface ResourceSource {
   source_type: string;
   quoted_figure: string | null;
   usage_note: string | null;
+  /** Free-text date when there is no exact publication date, e.g. "last updated 24 Aug 2026". */
+  date_note?: string | null;
+  reliability?: "high" | "medium" | "low" | null;
 }
 
 export interface ResourceGroup {
@@ -88,6 +80,7 @@ export interface ResourceFilter {
 
 const num = (v: unknown) => (v === null || v === undefined || v === "" ? null : Number(v));
 const day = (v: unknown) => (v == null ? null : String(v).slice(0, 10));
+const level = (v: unknown) => (v === "low" || v === "medium" || v === "high" ? v : null);
 const typeRank = (t: string) => {
   const i = SOURCE_TYPES.indexOf(t as SourceType);
   return i < 0 ? SOURCE_TYPES.length : i;
@@ -166,13 +159,15 @@ export async function loadResources(db: Db): Promise<ResourcesData> {
   if (missing.length) return { missing, segments: [], estimates: [], sources: [] };
   // Only accepted estimates are shown; proposed or rejected sizes and their sources stay off the page.
   const accepted = have.has("market_size_estimates.review_status") ? " where review_status = 'accepted'" : "";
-  const confidence = have.has("market_size_estimates.confidence") ? "confidence" : "null as confidence";
+  const opt = (table: string, col: string) => (have.has(`${table}.${col}`) ? col : `null as ${col}`);
+  const estExtra = ["confidence", "geography", "measure"].map((c) => opt("market_size_estimates", c)).join(", ");
+  const srcExtra = ["date_note", "reliability"].map((c) => opt("market_size_sources", c)).join(", ");
   const [seg, est, src] = await Promise.all([
     db.query<ResourceSegment>("select code, name, kind, direction, sort_order from value_chain_segments"),
-    db.query<Record<string, unknown>>(`select id, segment_code, low_usd, high_usd, year, scope, method, is_headline, ${confidence} from market_size_estimates${accepted}`),
+    db.query<Record<string, unknown>>(`select id, segment_code, low_usd, high_usd, year, scope, method, is_headline, ${estExtra} from market_size_estimates${accepted}`),
     db.query<Record<string, unknown>>(
       // Dates as text so the server's time zone cannot shift them by a day.
-      "select id, estimate_id, segment_code, title, publisher, url, to_char(published_on, 'YYYY-MM-DD') as published_on, to_char(accessed_on, 'YYYY-MM-DD') as accessed_on, source_type, quoted_figure, usage_note from market_size_sources",
+      `select id, estimate_id, segment_code, title, publisher, url, to_char(published_on, 'YYYY-MM-DD') as published_on, to_char(accessed_on, 'YYYY-MM-DD') as accessed_on, source_type, quoted_figure, usage_note, ${srcExtra} from market_size_sources`,
     ),
   ]);
   const estimates: ResourceEstimate[] = est.rows.map((r) => ({
@@ -184,7 +179,9 @@ export async function loadResources(db: Db): Promise<ResourcesData> {
     scope: (r.scope as string) ?? null,
     method: (r.method as string) ?? null,
     is_headline: !!r.is_headline,
-    confidence: r.confidence === "low" || r.confidence === "medium" || r.confidence === "high" ? r.confidence : null,
+    confidence: level(r.confidence),
+    geography: (r.geography as string) ?? null,
+    measure: (r.measure as string) ?? null,
   }));
   const shown = new Set(estimates.map((e) => e.id));
   const sources: ResourceSource[] = src.rows
@@ -201,6 +198,8 @@ export async function loadResources(db: Db): Promise<ResourcesData> {
       source_type: String(r.source_type),
       quoted_figure: (r.quoted_figure as string) ?? null,
       usage_note: (r.usage_note as string) ?? null,
+      date_note: (r.date_note as string) ?? null,
+      reliability: level(r.reliability),
     }));
   return { missing: [], segments: seg.rows.map((s) => ({ ...s, sort_order: Number(s.sort_order) })), estimates, sources };
 }
@@ -212,17 +211,4 @@ export function resourcesPageFrom(data: ResourcesData, filter: ResourceFilter = 
 
 export async function getResourcesPage(db: Db, filter: ResourceFilter = {}): Promise<ResourcesPage> {
   return resourcesPageFrom(await loadResources(db), filter);
-}
-
-/** "US$0.9-1.1B" or "US$400M". Values are in US dollars. */
-export function formatUsd(low: number | null, high: number | null): string | null {
-  const f = (v: number) => (v >= 1e9 ? `${trim(v / 1e9)}B` : v >= 1e6 ? `${trim(v / 1e6)}M` : `${trim(v / 1e3)}K`);
-  if (low == null && high == null) return null;
-  if (low == null || high == null || low === high) return `US$${f((low ?? high)!)}`;
-  const unit = (v: number) => (v >= 1e9 ? "B" : v >= 1e6 ? "M" : "K");
-  if (unit(low) === unit(high)) return `US$${f(low).slice(0, -1)}-${f(high)}`;
-  return `US$${f(low)}-${f(high)}`;
-}
-function trim(n: number) {
-  return n >= 100 ? n.toFixed(0) : n >= 10 ? n.toFixed(1).replace(/\.0$/, "") : n.toFixed(2).replace(/0$/, "").replace(/\.0$/, "");
 }

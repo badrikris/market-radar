@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { testDb } from "./helpers";
-import { formatUsd, getResourcesPage, groupResources, type ResourceEstimate, type ResourceSegment, type ResourceSource } from "@/lib/resources/queries";
+import { getResourcesPage, SOURCE_TYPE_LABEL, groupResources, type ResourceEstimate, type ResourceSegment, type ResourceSource } from "@/lib/resources/queries";
 
 const seg = (code: string, kind: "value_chain" | "adjacency", sort_order: number): ResourceSegment => ({ code, name: `Segment ${code}`, kind, direction: null, sort_order });
 const est = (id: string, segment_code: string, extra: Partial<ResourceEstimate> = {}): ResourceEstimate => ({ id, segment_code, low_usd: 9e8, high_usd: 1.1e9, year: 2025, scope: null, method: "our_est", is_headline: true, confidence: null, ...extra });
@@ -73,20 +73,10 @@ describe("groupResources", () => {
   });
 });
 
-describe("formatUsd", () => {
-  it("formats ranges and single values", () => {
-    expect(formatUsd(9e8, 1.1e9)).toBe("US$900M-1.1B");
-    expect(formatUsd(2.3e9, 3e9)).toBe("US$2.3-3B");
-    expect(formatUsd(4e8, null)).toBe("US$400M");
-    expect(formatUsd(6e8, 6e8)).toBe("US$600M");
-    expect(formatUsd(null, null)).toBeNull();
-  });
-});
-
 /** Removes the value chain tables if the migration created them, so each test controls the schema it reads. */
 async function bareDb() {
   const db = await testDb({ seed: false });
-  await db.exec("drop table if exists market_size_sources, market_size_estimates, value_chain_players, value_chain_peer_moves, value_chain_segments cascade");
+  await db.exec("drop table if exists market_size_sources, market_size_estimates, value_chain_players, value_chain_peer_moves, value_chain_meta, value_chain_segments cascade");
   return db;
 }
 
@@ -145,4 +135,23 @@ describe("getResourcesPage", () => {
     expect(page.groups[0].estimates.map((e) => e.confidence)).toEqual(["medium"]);
     expect(page.groups[0].sources.map((s) => s.title)).toEqual(["Accepted source"]);
   });
+
+  it("reads the seeded value chain data with dates, reliability, geography and measure", async () => {
+    const db = await testDb();
+    const page = await getResourcesPage(db);
+    expect(page.available).toBe(true);
+    expect(page.totals.sources).toBeGreaterThan(0);
+    expect(page.totals.unsourcedEstimates).toBe(0);
+    const all = page.groups.flatMap((g) => g.sources);
+    // Every source sits under the segment of the estimate it supports.
+    for (const g of page.groups) for (const s of g.sources) expect(s.estimate?.segment_code ?? g.segment.code).toBe(g.segment.code);
+    expect(all.some((s) => s.date_note)).toBe(true);
+    expect(all.some((s) => s.reliability)).toBe(true);
+    expect(page.groups.flatMap((g) => g.estimates).some((e) => e.measure && e.measure !== "services_spend")).toBe(true);
+  });
+});
+
+it("labels internal estimates as TNQ estimates", () => {
+  expect(SOURCE_TYPE_LABEL.internal_estimate).toBe("TNQ estimate");
+  expect(SOURCE_TYPE_LABEL.market_report).toBe("Market report");
 });
