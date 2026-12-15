@@ -96,3 +96,19 @@ export async function seedValueChain(db: Db, opts: { force?: boolean } = {}): Pr
   });
   return { applied: true, version: VALUE_CHAIN_DATA_VERSION };
 }
+
+/**
+ * Deterministic, no-AI refresh for the "Value chain" Run now piece: re-applies curated data.ts
+ * (forced, so it also repairs drift) and returns counts for the run step output.
+ */
+export async function runValueChainPiece(db: Db) {
+  const r = await seedValueChain(db, { force: true });
+  const n = async (t: string) => (await db.query<{ n: number }>(`select count(*)::int as n from ${t}`)).rows[0].n;
+  return {
+    dataVersion: r.version,
+    segments: await n("value_chain_segments"),
+    estimates: await n("market_size_estimates"),
+    sources: await n("market_size_sources"),
+    players: await n("value_chain_players"),
+  };
+}

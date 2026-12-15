@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ESTIMATES, PEER_MOVES, PLAYERS, SEGMENTS } from "@/lib/value-chain/data";
-import { seedValueChain } from "@/lib/value-chain/seed";
+import { runValueChainPiece, seedValueChain } from "@/lib/value-chain/seed";
 import { getValueChain, pickHeadline, type VcEstimate } from "@/lib/value-chain/queries";
 import { formatUsdRange, isStale } from "@/lib/value-chain/format";
 import { testDb } from "./helpers";
@@ -132,6 +132,15 @@ describe("value chain seed and query", () => {
     expect(by.C0.players.find((p) => p.name === "Straive")?.source_url).toBeNull();
     expect(by.C0.players.find((p) => p.name === "MPS Limited")?.organisation_id).toBeTruthy();
     expect(by.U2.estimates.every((e) => e.sources.length > 0)).toBe(true);
+    await db.close();
+  });
+
+  it("runs the no-AI value chain piece and reports counts", async () => {
+    const db = await testDb();
+    const out = await runValueChainPiece(db);
+    expect(out.segments).toBe(SEGMENTS.length);
+    expect(out.estimates).toBe(ESTIMATES.length);
+    expect(out.players).toBe(PLAYERS.length);
     await db.close();
   });
 });
