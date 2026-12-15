@@ -1,6 +1,6 @@
 "use client";
-import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
-import { ChevronRight, CornerLeftDown, MousePointerClick } from "lucide-react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { MousePointerClick } from "lucide-react";
 import { Sheet, SheetContent } from "@/components/ui/sheet";
 import type { VcSegment } from "@/lib/value-chain/queries";
 import { formatUsdRange, MEASURE_LABEL, segmentAnchor, sizeQualifier } from "@/lib/value-chain/format";
@@ -9,24 +9,30 @@ import { SegmentDetail } from "./segment-detail";
 import { peerPath, sharedHeadlineCodes } from "@/lib/value-chain/diagram";
 
 /**
- * Interactive block diagram of the STM value chain. One row runs from authors to readers; the two
- * adjacency branches sit below the core. A lens picks the one thing each block shows (size, TNQ
- * position, priority or a peer's path), hovering previews a block, clicking opens its details.
- * #seg-<code> deep-links open a block.
+ * The STM value chain drawn as the TNQ Adjacency Matrix draws it: a cross.
+ * Vertical: the scholarly value chain, upstream (authors) at the top, downstream (readers, AI) at the bottom.
+ * Horizontal: the same capabilities sold to other publishing segments (left) and new industries (right).
+ * A lens picks the one thing each block shows. Hover previews a block; click opens its details.
+ * #seg-<code> deep links open a block.
  */
 
-type Lens = "size" | "position" | "priority" | "peers";
-const LENSES: { id: Lens; label: string; hint: string }[] = [
-  { id: "size", label: "Market size", hint: "Bold: services market (est. = TNQ estimate). Grey: end market or whole market, not comparable with the value chain." },
-  { id: "position", label: "TNQ position", hint: "Where TNQ already has a foothold, and TNQ's right to win (fit, 1–3)." },
-  { id: "priority", label: "Priority", hint: "Priority = fit × (5 − steps from core). Darker blocks are closer to the core and a better fit." },
-  { id: "peers", label: "Peer moves", hint: "How a peer moved across the map, in order. Source: TNQ Adjacency Matrix, Peer Paths." },
+// Glass surfaces. Swap for the app-wide `glass` utility once the Glass UI restyle lands.
+const GLASS = {
+  panel: "rounded-xl border border-white/60 bg-white/55 shadow-sm backdrop-blur-xl dark:border-white/10 dark:bg-white/[0.04]",
+  tile: "border-white/60 bg-white/65 backdrop-blur-md dark:border-white/10 dark:bg-white/[0.06]",
+};
+
+type Lens = "size" | "fit" | "peers";
+const LENSES: { id: Lens; label: string; note: string }[] = [
+  { id: "size", label: "Market size", note: "Bold: services market TNQ can sell into. Grey: a wider market, shown for scale only." },
+  { id: "fit", label: "TNQ fit", note: "Green: TNQ already works here. Darker blocks are a better bet (closer to the core and a better fit)." },
+  { id: "peers", label: "Peer moves", note: "How a peer moved across the map, step by step. Source: TNQ Adjacency Matrix." },
 ];
 
-const priorityTone = (p: number | null) =>
-  p === null ? "" : p >= 12 ? "bg-brand/30 dark:bg-brand/35" : p >= 6 ? "bg-brand/15 dark:bg-brand/20" : p >= 3 ? "bg-brand/5 dark:bg-brand/10" : "";
+const fitTone = (p: number | null) =>
+  p === null ? "" : p >= 12 ? "bg-brand/30 dark:bg-brand/35" : p >= 6 ? "bg-brand/15 dark:bg-brand/20" : "";
 
-interface BlockProps {
+interface TileProps {
   s: VcSegment;
   lens: Lens;
   shared: boolean;
@@ -34,40 +40,36 @@ interface BlockProps {
   peerSteps: number[] | null;
   onOpen: (code: string) => void;
   onHover: (code: string | null) => void;
+  style: React.CSSProperties;
 }
 
-function Block({ s, lens, shared, selected, peerSteps, onOpen, onHover }: BlockProps) {
+function Tile({ s, lens, shared, selected, peerSteps, onOpen, onHover, style }: TileProps) {
   const size = s.headline ? formatUsdRange(s.headline.low_usd, s.headline.high_usd) : null;
   const qualifier = s.headline ? sizeQualifier(s.headline) : null;
   const context = s.kind === "adjacency" || (s.headline && s.headline.measure !== "services_spend");
   const core = s.direction === "core";
-  const dim = lens === "peers" && peerSteps !== null && peerSteps.length === 0;
+  const onPath = !!peerSteps && peerSteps.length > 0;
 
   let value: React.ReactNode;
   if (lens === "size") {
     value = (
       <>
         {size ? <span className={context ? "text-muted" : "font-semibold"}>{size}</span> : <span className="text-muted">Not sized</span>}
-        {qualifier || (size && shared) ? <span className="block text-[11px] text-muted">{[qualifier, size && shared ? "shared" : null].filter(Boolean).join(" · ")}</span> : null}
+        {qualifier || (size && shared) ? (
+          <span className="block text-[11px] text-muted">{[qualifier, size && shared ? "shared" : null].filter(Boolean).join(" · ")}</span>
+        ) : null}
       </>
     );
-  } else if (lens === "position") {
+  } else if (lens === "fit") {
     value = (
-      <>
-        <span className={cn("inline-flex items-center gap-1", s.foothold ? "font-semibold text-emerald-700 dark:text-emerald-400" : "text-muted")}>
-          <span className={cn("size-2 rounded-full", s.foothold ? "bg-emerald-600" : "border border-muted")} aria-hidden />
-          {s.foothold ? "Foothold" : "New"}
-        </span>
-        <span className="block text-[11px] text-muted" aria-label={`Fit ${s.fit ?? 0} of 3`}>
-          Fit {"●".repeat(s.fit ?? 0)}
-          <span className="opacity-40">{"●".repeat(3 - (s.fit ?? 0))}</span>
-        </span>
-      </>
+      <span className={cn("inline-flex items-center gap-1", s.foothold ? "font-semibold text-emerald-700 dark:text-emerald-400" : "text-muted")}>
+        <span className={cn("size-2 rounded-full", s.foothold ? "bg-emerald-600" : "border border-current")} aria-hidden />
+        {s.foothold ? "Foothold" : "New"}
+        <span className="font-normal text-muted">· {s.priority_score ?? "–"}</span>
+      </span>
     );
-  } else if (lens === "priority") {
-    value = <span className="font-semibold">Priority {s.priority_score ?? "–"}</span>;
   } else {
-    value = peerSteps && peerSteps.length ? <span className="font-semibold text-brand-700 dark:text-brand">Step {peerSteps.join(", ")}</span> : <span className="text-muted">–</span>;
+    value = onPath ? <span className="font-semibold text-brand-700 dark:text-brand">Step {peerSteps!.join(", ")}</span> : <span className="text-muted">–</span>;
   }
 
   return (
@@ -75,6 +77,7 @@ function Block({ s, lens, shared, selected, peerSteps, onOpen, onHover }: BlockP
       type="button"
       id={segmentAnchor(s.code)}
       title={s.name}
+      style={style}
       onClick={() => onOpen(s.code)}
       onMouseEnter={() => onHover(s.code)}
       onMouseLeave={() => onHover(null)}
@@ -83,68 +86,64 @@ function Block({ s, lens, shared, selected, peerSteps, onOpen, onHover }: BlockP
       aria-haspopup="dialog"
       aria-label={`${s.code} ${s.name}. Open details`}
       className={cn(
-        "relative flex h-full w-full min-w-0 flex-col rounded-md border bg-surface p-2.5 text-left transition-[opacity,box-shadow,border-color] duration-150 hover:border-brand hover:shadow-sm focus-visible:border-brand",
-        core ? "border-2 border-brand" : s.foothold ? "border-border" : "border-dashed border-border",
-        lens === "priority" && priorityTone(s.priority_score),
-        lens === "position" && s.foothold && "bg-emerald-50 dark:bg-emerald-500/10",
-        lens === "size" && core && "bg-brand-50 dark:bg-brand/10",
-        lens === "peers" && peerSteps && peerSteps.length > 0 && "border-brand bg-brand-50 dark:bg-brand/10",
-        dim && "opacity-35",
+        "relative z-10 flex min-h-[84px] min-w-0 flex-col rounded-lg border p-2.5 text-left shadow-sm transition-[opacity,box-shadow,border-color] duration-150 hover:border-brand hover:shadow-md focus-visible:border-brand",
+        GLASS.tile,
+        core && "border-2 border-brand bg-brand-50/80 dark:border-brand dark:bg-brand/15",
+        lens === "fit" && !core && fitTone(s.priority_score),
+        lens === "fit" && s.foothold && "ring-1 ring-emerald-500/60",
+        lens === "peers" && onPath && "border-brand",
+        lens === "peers" && !onPath && "opacity-35",
         selected && "ring-2 ring-brand",
       )}
     >
       <span className="font-mono text-[11px] font-semibold text-brand-700 dark:text-brand">{s.code}</span>
-      <span className="mt-0.5 line-clamp-3 text-xs font-medium leading-snug">{s.name}</span>
-      <span className="mt-auto pt-2 text-xs tabular-nums">{value}</span>
+      <span className="mt-0.5 line-clamp-2 text-xs font-medium leading-snug">{s.name}</span>
+      <span className="mt-auto pt-1.5 text-xs tabular-nums">{value}</span>
     </button>
-  );
-}
-
-function Arrow() {
-  return <ChevronRight className="size-3.5 shrink-0 self-center text-muted" aria-hidden />;
-}
-
-function Lane({ label, items, render }: { label: string; items: VcSegment[]; render: (s: VcSegment) => React.ReactNode }) {
-  return (
-    <div className="min-w-0">
-      <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted">{label}</p>
-      <div className="flex items-stretch gap-0.5">
-        {items.map((s, i) => (
-          <Fragment key={s.code}>
-            {i > 0 ? <Arrow /> : null}
-            <div className="w-[clamp(92px,7vw,118px)] shrink-0">{render(s)}</div>
-          </Fragment>
-        ))}
-      </div>
-    </div>
   );
 }
 
 function Preview({ s }: { s: VcSegment | undefined }) {
   if (!s) {
     return (
-      <p className="flex items-center gap-2 text-sm text-muted">
-        <MousePointerClick className="size-4" aria-hidden /> Point at a block for a quick look. Click it for market size, sources, players and peer moves.
+      <p className="flex items-start gap-2 text-sm text-muted">
+        <MousePointerClick className="mt-0.5 size-4 shrink-0" aria-hidden />
+        Point at a block for a quick look. Click it for market size, sources, players and peer moves.
       </p>
     );
   }
   const size = s.headline ? formatUsdRange(s.headline.low_usd, s.headline.high_usd) : null;
   return (
-    <div className="grid gap-3 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1.4fr)] sm:items-start">
-      <div>
-        <p className="text-sm font-semibold"><span className="mr-1.5 font-mono text-xs text-brand-700 dark:text-brand">{s.code}</span>{s.name}</p>
-        <p className="mt-0.5 text-sm text-muted">{s.description}</p>
-      </div>
-      <div>
-        <p className="text-xs text-muted">Market size</p>
-        <p className="text-sm font-semibold tabular-nums">{size ?? "Not sized"}</p>
-        {s.headline ? <p className="text-xs text-muted">{s.headline.method === "our_est" ? "TNQ estimate" : MEASURE_LABEL[s.headline.measure]}{s.headline.year ? ` · ${s.headline.year}` : ""}</p> : null}
-      </div>
-      <div>
-        <p className="text-xs text-muted">Key players</p>
-        <p className="text-sm">{s.players.slice(0, 3).map((p) => p.name).join(", ") || "None recorded"}{s.players.length > 3 ? ` +${s.players.length - 3}` : ""}</p>
-      </div>
+    <div className="space-y-2">
+      <p className="text-sm font-semibold">
+        <span className="mr-1.5 font-mono text-xs text-brand-700 dark:text-brand">{s.code}</span>
+        {s.name}
+      </p>
+      <p className="line-clamp-3 text-sm text-muted">{s.description}</p>
+      <p className="text-sm">
+        <span className="font-semibold tabular-nums">{size ?? "Not sized"}</span>
+        {s.headline ? (
+          <span className="text-muted">
+            {" "}
+            · {s.headline.method === "our_est" ? "TNQ estimate" : MEASURE_LABEL[s.headline.measure]}
+            {s.headline.year ? `, ${s.headline.year}` : ""}
+          </span>
+        ) : null}
+      </p>
+      <p className="text-sm">
+        <span className="text-muted">Players: </span>
+        {s.players.slice(0, 3).map((p) => p.name).join(", ") || "None recorded"}
+        {s.players.length > 3 ? ` +${s.players.length - 3}` : ""}
+      </p>
     </div>
+  );
+}
+
+function Caption({ children, style, className }: { children: React.ReactNode; style: React.CSSProperties; className?: string }) {
+  return (
+    <p style={style} className={cn("relative z-10 self-end pb-1 text-[11px] font-semibold uppercase tracking-wide text-muted", className)}>
+      {children}
+    </p>
   );
 }
 
@@ -183,14 +182,27 @@ export function ValueChainDiagram({ segments }: { segments: VcSegment[] }) {
   }, [path]);
 
   const by = (d: VcSegment["direction"]) => segments.filter((s) => s.direction === d);
-  const up = by("upstream").sort((a, b) => b.steps_from_core - a.steps_from_core);
+  const up = by("upstream").sort((a, b) => b.steps_from_core - a.steps_from_core || a.code.localeCompare(b.code));
   const core = by("core");
   const down = by("downstream").sort((a, b) => a.steps_from_core - b.steps_from_core || a.code.localeCompare(b.code));
-  const left = by("adjacent_publishing").sort((a, b) => a.steps_from_core - b.steps_from_core);
+  // Left reads outwards from the core, so the furthest segment sits at the far left.
+  const left = by("adjacent_publishing").sort((a, b) => b.steps_from_core - a.steps_from_core || b.code.localeCompare(a.code));
   const right = by("new_industry").sort((a, b) => a.steps_from_core - b.steps_from_core || a.code.localeCompare(b.code));
-  const block = (s: VcSegment) => (
-    <Block
+
+  const COLS = left.length + 1 + right.length;
+  const CORE_COL = left.length + 1;
+  const CORE_ROW = up.length + 3; // row 1: label, rows 2..: upstream, then a caption row
+  const LAST_ROW = CORE_ROW + down.length + 1;
+  const at = (col: number, row: number, colSpan = 1, rowSpan = 1): React.CSSProperties => ({
+    gridColumn: `${col} / span ${colSpan}`,
+    gridRow: `${row} / span ${rowSpan}`,
+  });
+
+  const tile = (s: VcSegment, style: React.CSSProperties) => (
+    <Tile
+      key={s.code}
       s={s}
+      style={style}
       lens={lens}
       shared={shared.has(s.code)}
       selected={open === s.code}
@@ -199,81 +211,94 @@ export function ValueChainDiagram({ segments }: { segments: VcSegment[] }) {
       onHover={setHover}
     />
   );
+
   const current = open ? byCode.get(open) : undefined;
   const activeLens = LENSES.find((l) => l.id === lens)!;
 
   return (
     <>
-      <div className="rounded-lg border border-border bg-surface-2">
-        <div className="flex flex-wrap items-center gap-3 border-b border-border px-4 py-3">
-          <div role="radiogroup" aria-label="What each block shows" className="inline-flex rounded-md border border-border bg-surface p-0.5">
-            {LENSES.map((l) => (
-              <button
-                key={l.id}
-                type="button"
-                role="radio"
-                aria-checked={lens === l.id}
-                onClick={() => setLens(l.id)}
-                className={cn("rounded px-3 py-1 text-sm", lens === l.id ? "bg-brand text-white" : "text-muted hover:text-fg")}
-              >
-                {l.label}
-              </button>
-            ))}
-          </div>
-          {lens === "peers" ? (
-            <div role="radiogroup" aria-label="Peer" className="inline-flex gap-1">
-              {companies.map((c) => (
+      <div className={cn(GLASS.panel, "overflow-x-auto p-4")}>
+        <div
+          className="relative grid min-w-[980px] gap-x-3 gap-y-2"
+          style={{ gridTemplateColumns: `repeat(${COLS}, minmax(0, 1fr))` }}
+        >
+          {/* The two axes as soft bands behind the tiles */}
+          <div aria-hidden style={at(CORE_COL, 2, 1, LAST_ROW - 2)} className="pointer-events-none -mx-1.5 -my-1.5 rounded-xl bg-brand/[0.07] dark:bg-brand/10" />
+          <div aria-hidden style={at(1, CORE_ROW, COLS)} className="pointer-events-none -mx-1.5 -my-1.5 rounded-xl bg-brand/[0.07] dark:bg-brand/10" />
+
+          {/* Top-left: what each block shows */}
+          <div style={at(1, 1, CORE_COL - 1, CORE_ROW - 2)} className="relative z-10 space-y-3 pr-4">
+            <div role="radiogroup" aria-label="What each block shows" className="inline-flex rounded-lg border border-white/60 bg-white/60 p-0.5 dark:border-white/10 dark:bg-white/5">
+              {LENSES.map((l) => (
                 <button
-                  key={c}
+                  key={l.id}
                   type="button"
                   role="radio"
-                  aria-checked={company === c}
-                  onClick={() => setCompany(c)}
-                  className={cn("rounded-full border px-3 py-1 text-xs", company === c ? "border-brand bg-brand-50 font-medium text-brand-700 dark:bg-brand/15 dark:text-brand" : "border-border text-muted hover:text-fg")}
+                  aria-checked={lens === l.id}
+                  onClick={() => setLens(l.id)}
+                  className={cn("rounded-md px-3 py-1 text-sm", lens === l.id ? "bg-brand text-white" : "text-muted hover:text-fg")}
                 >
-                  {c}
+                  {l.label}
                 </button>
               ))}
             </div>
-          ) : null}
-          <p className="min-w-[240px] flex-1 text-xs text-muted">{activeLens.hint}</p>
-        </div>
-
-        {lens === "peers" && path.length ? (
-          <ol className="flex flex-wrap items-center gap-x-1 gap-y-1 border-b border-border px-4 py-2 text-xs" aria-label={`${company} path`}>
-            {path.map((p, i) => (
-              <li key={p.step} className="inline-flex items-center gap-1">
-                {i > 0 ? <ChevronRight className="size-3 text-muted" aria-hidden /> : null}
-                <span className="rounded bg-surface px-1.5 py-0.5"><span className="font-semibold">{i + 1}</span> {p.codes.join(", ")} <span className="text-muted">({p.period})</span></span>
-              </li>
-            ))}
-          </ol>
-        ) : null}
-
-        <div className="overflow-x-auto px-4 pb-2 pt-4">
-          <div className="w-max space-y-5">
-            <div className="flex items-stretch gap-0.5">
-              <Lane label="Upstream · towards authors" items={up} render={block} />
-              <Arrow />
-              <Lane label="Core" items={core} render={block} />
-              <Arrow />
-              <Lane label="Downstream · towards readers and AI" items={down} render={block} />
-            </div>
-            <div className="flex gap-8 border-t border-dashed border-border pt-4">
-              <div>
-                <p className="mb-2 flex items-center gap-1 text-xs text-muted"><CornerLeftDown className="size-3.5" aria-hidden /> Same capabilities, other publishers</p>
-                <Lane label="Adjacent publishing" items={left} render={block} />
+            {lens === "peers" ? (
+              <div role="radiogroup" aria-label="Peer" className="flex flex-wrap gap-1">
+                {companies.map((c) => (
+                  <button
+                    key={c}
+                    type="button"
+                    role="radio"
+                    aria-checked={company === c}
+                    onClick={() => setCompany(c)}
+                    className={cn(
+                      "rounded-full border px-3 py-1 text-xs",
+                      company === c ? "border-brand bg-brand-50 font-medium text-brand-700 dark:bg-brand/15 dark:text-brand" : "border-border text-muted hover:text-fg",
+                    )}
+                  >
+                    {c}
+                  </button>
+                ))}
               </div>
-              <div>
-                <p className="mb-2 flex items-center gap-1 text-xs text-muted"><CornerLeftDown className="size-3.5" aria-hidden /> Same capabilities, new industries</p>
-                <Lane label="New industries" items={right} render={block} />
-              </div>
+            ) : null}
+            <p className="max-w-sm text-xs text-muted">{activeLens.note}</p>
+          </div>
+
+          {/* Top-right: quick look */}
+          <div style={at(CORE_COL + 1, 1, COLS - CORE_COL, CORE_ROW - 2)} className="relative z-10 pl-4" aria-live="polite">
+            <div className="ml-auto max-w-md rounded-lg border border-white/60 bg-white/50 p-3 dark:border-white/10 dark:bg-white/[0.04]">
+              <Preview s={hover ? byCode.get(hover) : undefined} />
             </div>
           </div>
-        </div>
 
-        <div className="min-h-[76px] border-t border-border bg-surface px-4 py-3" aria-live="polite">
-          <Preview s={hover ? byCode.get(hover) : undefined} />
+          {/* Vertical: the scholarly value chain */}
+          <Caption style={at(CORE_COL, 1)} className="text-center">↑ Towards authors</Caption>
+          {up.map((s, i) => tile(s, at(CORE_COL, 2 + i)))}
+          <Caption style={at(1, CORE_ROW - 1, CORE_COL - 1)}>← Other publishing segments</Caption>
+          <Caption style={at(CORE_COL + 1, CORE_ROW - 1, COLS - CORE_COL)} className="text-right">New industries →</Caption>
+
+          {/* Horizontal: the same capabilities in other markets */}
+          {left.map((s, i) => tile(s, at(1 + i, CORE_ROW)))}
+          {core.map((s) => tile(s, at(CORE_COL, CORE_ROW)))}
+          {right.map((s, i) => tile(s, at(CORE_COL + 1 + i, CORE_ROW)))}
+
+          {down.map((s, i) => tile(s, at(CORE_COL, CORE_ROW + 1 + i)))}
+          <Caption style={at(CORE_COL, LAST_ROW)} className="self-start pt-1 text-center">↓ Towards readers and AI</Caption>
+
+          {/* Bottom-left: the selected peer's path */}
+          {lens === "peers" && path.length ? (
+            <ol style={at(1, CORE_ROW + 1, CORE_COL - 1, down.length)} className="relative z-10 space-y-1 pr-4 pt-2 text-xs" aria-label={`${company} path`}>
+              <li className="text-[11px] font-semibold uppercase tracking-wide text-muted">{company}&apos;s path</li>
+              {path.map((p, i) => (
+                <li key={p.step} className="flex gap-2">
+                  <span className="w-4 shrink-0 text-right font-semibold">{i + 1}</span>
+                  <span>
+                    <span className="font-mono text-brand-700 dark:text-brand">{p.codes.join(", ")}</span> <span className="text-muted">{p.period}</span>
+                  </span>
+                </li>
+              ))}
+            </ol>
+          ) : null}
         </div>
       </div>
 

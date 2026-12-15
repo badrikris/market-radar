@@ -21,7 +21,7 @@ export default async function ValueChainPage() {
         <header className="space-y-1">
           <h1 className="text-2xl font-semibold">STM value chain</h1>
           <p className="max-w-3xl text-sm text-muted">
-            How scholarly publishing work flows from authors to readers, where TNQ plays today, and the markets next door. Pick a lens, then click any block.
+            Up and down: the scholarly value chain, from authors to readers. Left and right: the same capabilities in other markets. Click any block for details.
           </p>
         </header>
 
