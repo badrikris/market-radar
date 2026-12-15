@@ -1,4 +1,5 @@
 import type { Db } from "@/lib/db/types";
+import { seedValueChain } from "@/lib/value-chain/seed";
 import { getSetting, setSetting } from "@/lib/repo/settings";
 import { DEFAULT_SETTINGS } from "./defaults";
 import { RETIRED_ORGANISATIONS, RETIRED_SOURCE_URLS, seedDefaults } from "./seed";
@@ -97,6 +98,12 @@ export async function ensureDefaults(db: Db, log: (m: string) => void = console.
     if (orgs === 0) {
       await seedDefaults(db);
       log("[defaults] seeded default organisations, sources and watchlists");
+    }
+    // Existing databases get the curated value chain once (idempotent; never overwrites edits).
+    const segments = (await db.query<{ n: number }>("select count(*)::int as n from value_chain_segments")).rows[0].n;
+    if (segments === 0) {
+      await seedValueChain(db);
+      log("[defaults] seeded the STM value chain, market sizes and sources");
     }
     const r = await applyCoverageProfile(db);
     if (r.applied) {
