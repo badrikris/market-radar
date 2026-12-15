@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import { testDb, makeUser } from "./helpers";
 import { authenticate, AuthError, createSession, destroySession, registerUser, resetPassword, userForToken } from "@/lib/auth/users";
 import { hashToken } from "@/lib/auth/password";
+import { completePasswordReset, requestPasswordReset } from "@/lib/auth/reset";
+import { appBaseUrl, createEmailSender, emailMissingSettings } from "@/lib/email/send";
 import { RegisterInput, roleChangeProblem, safeNext, validateAdminSetting } from "@/lib/admin/validation";
 import { setUserRole, updateAdminSetting, updatePreferences, getMe } from "@/lib/admin/service";
 import { DEFAULT_SETTINGS } from "@/lib/config/defaults";
@@ -196,5 +198,74 @@ describe("password reset", () => {
     await expectAuthError(resetPassword(db, "nobody@example.com", "long enough password"), 404);
     await expectAuthError(resetPassword(db, "a@example.com", "short"), 400);
     expect((await authenticate(db, "a@example.com", PW)).email).toBe("a@example.com");
+  });
+});
+
+describe("password reset by email", () => {
+  const BASE = "https://radar.example.com";
+  function outbox() {
+    const sent: { to: string; subject: string; text: string }[] = [];
+    const send = async (m: { to: string; subject: string; text: string }) => { sent.push(m); };
+    const tokenOf = (i = sent.length - 1) => new URL(/https:\/\/\S+/.exec(sent[i].text)![0]).searchParams.get("token")!;
+    return { sent, send, tokenOf };
+  }
+
+  it("emails a one-time link that sets a new password and signs out other sessions", async () => {
+    const db = await testDb();
+    const u = await registerUser(db, { email: "pm@example.com", name: "P", password: PW }, env({}));
+    const { token: session } = await createSession(db, u.id);
+    const box = outbox();
+    await requestPasswordReset(db, " PM@example.com", { send: box.send, baseUrl: BASE });
+    expect(box.sent).toHaveLength(1);
+    expect(box.sent[0].to).toBe("pm@example.com");
+    expect(box.sent[0].text).toContain(`${BASE}/login/reset?token=`);
+    const token = box.tokenOf();
+    const stored = (await db.query<{ id: string }>("select id from password_resets")).rows[0].id;
+    expect(stored).toBe(hashToken(token));
+    expect(stored).not.toBe(token);
+
+    const NEW = "another long new password";
+    expect((await completePasswordReset(db, token, NEW)).email).toBe("pm@example.com");
+    expect(await userForToken(db, session)).toBeNull();
+    expect((await authenticate(db, "pm@example.com", NEW)).email).toBe("pm@example.com");
+    await expectAuthError(completePasswordReset(db, token, "yet another password"), 400);
+  });
+
+  it("sends nothing for unknown emails and limits emails per hour", async () => {
+    const db = await testDb();
+    await registerUser(db, { email: "a@example.com", name: "A", password: PW }, env({}));
+    const box = outbox();
+    await requestPasswordReset(db, "nobody@example.com", { send: box.send, baseUrl: BASE });
+    expect(box.sent).toHaveLength(0);
+    for (let i = 0; i < 5; i++) await requestPasswordReset(db, "a@example.com", { send: box.send, baseUrl: BASE });
+    expect(box.sent).toHaveLength(3);
+  });
+
+  it("rejects expired links and short passwords, and earlier links stop working after a reset", async () => {
+    const db = await testDb();
+    await registerUser(db, { email: "a@example.com", name: "A", password: PW }, env({}));
+    const box = outbox();
+    const past = new Date(Date.now() - 2 * 3_600_000);
+    await requestPasswordReset(db, "a@example.com", { send: box.send, baseUrl: BASE, now: past });
+    await expectAuthError(completePasswordReset(db, box.tokenOf(0), "long enough password"), 400);
+    await requestPasswordReset(db, "a@example.com", { send: box.send, baseUrl: BASE });
+    await requestPasswordReset(db, "a@example.com", { send: box.send, baseUrl: BASE });
+    await expectAuthError(completePasswordReset(db, box.tokenOf(1), "short"), 400);
+    await completePasswordReset(db, box.tokenOf(2), "long enough password");
+    await expectAuthError(completePasswordReset(db, box.tokenOf(1), "another long password"), 400);
+  });
+
+  it("names the missing email settings and calls the provider with the configured sender", async () => {
+    expect(emailMissingSettings(env({}))).toEqual(["RESEND_API_KEY", "EMAIL_FROM", "APP_URL"]);
+    expect(emailMissingSettings(env({ RESEND_API_KEY: "k", EMAIL_FROM: "Radar <radar@example.com>", VERCEL_PROJECT_PRODUCTION_URL: "radar.example.com" }))).toEqual([]);
+    expect(appBaseUrl(env({ APP_URL: "https://radar.example.com/some/path" }))).toBe("https://radar.example.com");
+    expect(appBaseUrl(env({ APP_URL: "javascript:alert(1)" }))).toBeNull();
+    const calls: { url: string; init: RequestInit }[] = [];
+    const fakeHttp = (async (url: string, init: RequestInit) => { calls.push({ url, init }); return new Response("{}", { status: 200 }); }) as unknown as typeof fetch;
+    await createEmailSender(env({ RESEND_API_KEY: "k", EMAIL_FROM: "radar@example.com" }), fakeHttp)({ to: "a@example.com", subject: "S", text: "T" });
+    expect(calls[0].url).toBe("https://api.resend.com/emails");
+    expect(JSON.parse(String(calls[0].init.body))).toMatchObject({ from: "radar@example.com", to: ["a@example.com"] });
+    const failing = (async () => new Response("bad", { status: 422 })) as unknown as typeof fetch;
+    await expect(createEmailSender(env({ RESEND_API_KEY: "k", EMAIL_FROM: "x@example.com" }), failing)({ to: "a@example.com", subject: "S", text: "T" })).rejects.toThrow("422");
   });
 });
