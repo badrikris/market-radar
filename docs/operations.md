@@ -38,7 +38,7 @@ Common causes, in order of frequency:
 ### Retrying
 
 - A `failed` slot is retried automatically on the next scheduler tick.
-- To run now: the **Run now** button in the header (administrators), or `npm run pipeline:run` on the server. A manual run uses its own slot and the same lock, so it cannot overlap a scheduled run.
+- To run now: the **Run now** button in the header (administrators), or `npm run pipeline:run` on the server. Run now has a toggle per piece (Market feed, Value chain, Resources); `--pieces feed,value_chain` does the same on the command line. A run without the market feed does not move the feed's look-back window. New pieces register their code in `src/lib/pipeline/piece-runners.ts`. A manual run uses its own slot and the same lock, so it cannot overlap a scheduled run.
 - A slot that already succeeded or was partial is never re-run. Use a manual run to collect again.
 
 ### Stale-run recovery

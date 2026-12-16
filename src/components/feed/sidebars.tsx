@@ -1,6 +1,7 @@
 "use client";
+// eslint-disable-next-line @typescript-eslint/no-unused-vars -- kept: the Companies sidebar link (PR 12) uses it
 import Link from "next/link";
-import { Archive, ArrowRight, Bookmark, Building2, Clock, Cpu, Plus, Radio, Settings2, Sparkles, Tag, TrendingUp, Users, Zap } from "lucide-react";
+import { Archive, Bookmark, Building2, Clock, Cpu, Plus, Settings2, Sparkles, Tag, TrendingUp, Users, Zap } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/states";
 import { openDrawer } from "@/components/shell/header";
@@ -85,9 +86,6 @@ export function DiscoverySidebar({ data, onCatchUp, onFollow, onSearch }: {
     <aside aria-label="Discover" className="space-y-6 text-sm">
       <div className="space-y-2">
         <Button variant="outline" className="w-full" onClick={onCatchUp}><Zap /> Catch me up</Button>
-        <Link href="/intelligence" className="flex items-center justify-between rounded-md px-2 py-1.5 text-[13px] text-muted hover:bg-surface-2/60 hover:text-fg">
-          <span className="flex items-center gap-2"><Radio className="size-4" /> Market Intelligence</span><ArrowRight className="size-3.5" />
-        </Link>
       </div>
       {!data ? (
         <div className="space-y-3 px-2"><Skeleton className="h-3 w-28" /><Skeleton className="h-3 w-40" /><Skeleton className="h-3 w-32" /></div>

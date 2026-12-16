@@ -175,7 +175,7 @@ export function formatHighlightMessages(briefing: BriefingRef, highlights: Highl
   const header = `<b>Market Radar · ${escapeHtml(KIND_LABEL[briefing.kind] ?? "Briefing")}, ${escapeHtml(formatDate(briefing.briefingDate))}</b>\n`
     + `Top ${highlights.length} ${highlights.length === 1 ? "highlight" : "highlights"} · ${briefing.sourcesReviewed} sources reviewed`;
   const app = appUrl ? safeExternalHref(appUrl) : null;
-  const footer = app ? `<a href="${escapeHtml(new URL("/intelligence", app).toString())}">Open the full briefing</a>` : "";
+  const footer = app ? `<a href="${escapeHtml(new URL("/feed", app).toString())}">Open Market Radar</a>` : "";
   const messages: string[] = [];
   let cur = header;
   highlights.forEach((h, i) => {

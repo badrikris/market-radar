@@ -289,7 +289,7 @@ export async function updateAdminSetting(db: Db, key: SettingKey, value: unknown
 export async function listRuns(db: Db, limit = 50) {
   return (await db.query(
     `select r.id, r.slot_key, r.kind, r.trigger, r.status, r.attempt, r.scheduled_for, r.started_at, r.finished_at, r.heartbeat_at,
-            r.lookback_from, r.lookback_to, r.stats, r.est_tokens, r.est_cost_usd, r.error, r.created_at,
+            r.lookback_from, r.lookback_to, r.pieces, r.stats, r.est_tokens, r.est_cost_usd, r.error, r.created_at,
             coalesce(nullif(u.name, ''), u.email) as triggered_by_name,
             (select count(*)::int from agent_errors e where e.run_id = r.id) as error_count
        from agent_runs r left join users u on u.id = r.triggered_by

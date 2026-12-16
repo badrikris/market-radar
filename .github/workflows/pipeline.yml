@@ -17,6 +17,10 @@ on:
         description: "Slot key (optional; filled in by Run now)"
         type: string
         required: false
+      pieces:
+        description: "Pieces to run, comma-separated, for example value_chain. Empty runs every built piece, including the market feed"
+        type: string
+        required: false
 
 # One run at a time. The pipeline's own lease lock also prevents overlap.
 concurrency:
@@ -54,6 +58,7 @@ jobs:
           APP_BASE_URL: ${{ secrets.APP_BASE_URL }}
           RUN_KIND: ${{ inputs.kind }}
           RUN_SLOT: ${{ inputs.slot }}
+          RUN_PIECES: ${{ inputs.pieces }}
         run: |
           if [ -z "$DATABASE_URL" ]; then echo "::error::DATABASE_URL secret is not set"; exit 1; fi
           # Secrets that are not set arrive as empty strings; unset them so the app's defaults apply.
@@ -62,4 +67,5 @@ jobs:
           done
           args=(--kind "${RUN_KIND:-manual}")
           if [ -n "$RUN_SLOT" ]; then args+=(--slot "$RUN_SLOT"); fi
+          if [ -n "$RUN_PIECES" ]; then args+=(--pieces "$RUN_PIECES"); fi
           npm run pipeline:run -- "${args[@]}"

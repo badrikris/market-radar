@@ -2,9 +2,8 @@
 
 Market Radar is an internal market-intelligence and opportunity-discovery application for product managers at TNQ Tech. It monitors scholarly publishing, research infrastructure, publishing technology and adjacent industries. It turns verified developments into signals, insights and opportunity hypotheses that a product manager can investigate.
 
-The application has two pages:
+The main page is:
 
-- **Market Intelligence** (`/intelligence`): the twice-daily briefing, insights, themes, threats and opportunities. Opportunities are framed as customer problems, with an assumption map by product risk and a validation plan.
 - **Market Feed** (`/feed`): a personalised, explainable stream of market signals. Each card shows the facts, the original source and, on request, the AI interpretation.
 
 ## Principles
@@ -87,7 +86,7 @@ The stack has three services: `db` (pgvector/pgvector:pg16), `web` (`npm start`,
 
 ## Scheduling
 
-**Runs are button-triggered by default.** An administrator presses **Run now** (in the header, or on the Intelligence page before the first briefing exists). The run executes inside the web server, so no worker, cron or secret is needed.
+**Runs are button-triggered by default.** An administrator presses **Run now** in the header (or in Operations → Run history) and picks which pieces to run: Market feed, Value chain, Resources. Each piece can run on its own, so one can be tested without re-running the feed. The market feed starts switched off, and the choice is remembered in the browser. `npm run pipeline:run -- --pieces value_chain` does the same from the command line. The run executes inside the web server, so no worker, cron or secret is needed.
 
 Automatic runs are off by default. To turn them on, enable the schedule in **Settings → Agent schedule** (suggested times: 07:00 and 18:00 Asia/Kolkata, every day) and pick one of the trigger options below. The first run is a **historical scan of the previous 30 days** (`initialLookbackDays`). Later runs are incremental from the end of the previous successful window.
 
@@ -164,7 +163,7 @@ After each run (Run now or scheduled), the top 5–10 signals of the new briefin
 1. In Telegram, open **@BotFather**, send `/newbot`, and follow the prompts. BotFather replies with a token.
 2. Open your new bot and send it any message (for example `/start`). A bot cannot message you first.
 3. Find your chat id: open `https://api.telegram.org/bot<token>/getUpdates` in a browser and read `result[0].message.chat.id` (a number; group ids start with `-`).
-4. Set `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` wherever runs execute: the web app's environment (Vercel or `.env.local`) for Run now and **Send test message**, and the GitHub Actions repository secrets when runs go through GitHub Actions. Optionally set `APP_BASE_URL` to add an "Open the full briefing" link. Restart or redeploy after changing them.
+4. Set `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` wherever runs execute: the web app's environment (Vercel or `.env.local`) for Run now and **Send test message**, and the GitHub Actions repository secrets when runs go through GitHub Actions. Optionally set `APP_BASE_URL` to add an "Open Market Radar" link. Restart or redeploy after changing them.
 5. In **Settings → Telegram highlights**, press **Send test message**. Change the number of highlights or turn delivery off there.
 
 ## Sources

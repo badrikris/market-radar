@@ -5,7 +5,7 @@ import { nextSlot } from "@/lib/pipeline/scheduler";
 import { safeExternalHref } from "@/lib/security/url-safety";
 
 /**
- * Read model for the Market Intelligence page. Every query is bounded and uses indexed columns
+ * Read models for briefings, insights, themes and companies (the Market Intelligence page itself was removed). Every query is bounded and uses indexed columns
  * (briefings_date_idx, GIN on market_signals.organisations, primary keys). Results are plain JSON
  * (ISO strings, numbers) so they can be passed straight to client components.
  */
