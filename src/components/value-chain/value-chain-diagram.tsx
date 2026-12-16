@@ -16,10 +16,10 @@ import { peerPath, sharedHeadlineCodes } from "@/lib/value-chain/diagram";
  * #seg-<code> deep links open a block.
  */
 
-// Glass surfaces. Swap for the app-wide `glass` utility once the Glass UI restyle lands.
+// Glass surfaces from the app-wide utilities in globals.css.
 const GLASS = {
-  panel: "rounded-xl border border-white/60 bg-white/55 shadow-sm backdrop-blur-xl dark:border-white/10 dark:bg-white/[0.04]",
-  tile: "border-white/60 bg-white/65 backdrop-blur-md dark:border-white/10 dark:bg-white/[0.06]",
+  panel: "glass rounded-xl",
+  tile: "border-glass-border bg-surface backdrop-blur-md",
 };
 
 type Lens = "size" | "fit" | "peers";
