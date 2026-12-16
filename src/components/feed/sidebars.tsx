@@ -1,5 +1,4 @@
 "use client";
-// eslint-disable-next-line @typescript-eslint/no-unused-vars -- kept: the Companies sidebar link (PR 12) uses it
 import Link from "next/link";
 import { Archive, Bookmark, Building2, Clock, Cpu, Plus, Settings2, Sparkles, Tag, TrendingUp, Users, Zap } from "lucide-react";
 import { Button } from "@/components/ui/button";
