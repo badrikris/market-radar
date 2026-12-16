@@ -81,12 +81,12 @@ export function FeedApp({ initialTab, initialQ, status, compactMode, archiveMode
     <ViewerProvider isAdmin={status.isAdmin}>
     <div className="grid gap-8 md:grid-cols-[180px_minmax(0,1fr)] xl:grid-cols-[200px_minmax(0,680px)_260px] xl:justify-between">
       <div className="hidden md:block">
-        <div className="sticky top-20 max-h-[calc(100vh-6rem)] overflow-y-auto pb-6">
+        <div className="glass sticky top-20 max-h-[calc(100vh-6rem)] overflow-y-auto rounded-xl p-3">
           <LeftNav tab={tab} onTab={goTab} data={sidebar} />
         </div>
       </div>
 
-      <div className="min-w-0">
+      <div className="glass min-w-0 rounded-xl px-4 pt-3 sm:px-5 sm:pt-4">
         {/* Mobile: compact horizontal tab bar; sidebars move into a bottom sheet. */}
         <div className="-mx-4 mb-3 flex items-center gap-1 overflow-x-auto border-b border-border px-4 md:hidden" role="tablist" aria-label="Feed views">
           {TABS.map((t) => (
@@ -127,7 +127,7 @@ export function FeedApp({ initialTab, initialQ, status, compactMode, archiveMode
       </div>
 
       <div className="hidden xl:block">
-        <div className="sticky top-20 max-h-[calc(100vh-6rem)] overflow-y-auto pb-6">
+        <div className="glass sticky top-20 max-h-[calc(100vh-6rem)] overflow-y-auto rounded-xl p-3">
           <DiscoverySidebar data={sidebar} onCatchUp={() => setCatchUpOpen(true)} onFollow={followFromSidebar} onSearch={search} />
         </div>
       </div>

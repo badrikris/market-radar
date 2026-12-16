@@ -69,7 +69,7 @@ export function Header({ user, initialStatus, runPieces }: { user: HeaderUser; i
   const runState = status.current ? "running" : status.lastRun?.status === "failed" ? "error" : status.lastRun?.status === "partial" ? "partial" : status.lastSuccessAt ? "ok" : "never";
 
   return (
-    <header className="sticky top-0 z-30 border-b border-border bg-surface/95 backdrop-blur">
+    <header className="sticky top-0 z-30 border-b border-border glass-bar">
       <div className="mx-auto flex h-14 max-w-[1400px] items-center gap-3 px-4">
         <Link href="/feed" className="shrink-0" aria-label="Market Radar home"><Logo /></Link>
         <nav className="ml-4 hidden items-center gap-1 md:flex" aria-label="Primary">

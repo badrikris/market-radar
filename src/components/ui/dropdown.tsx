@@ -9,7 +9,7 @@ export const DropdownTrigger = M.Trigger;
 export function DropdownContent({ children, align = "end", className }: { children: React.ReactNode; align?: "start" | "end" | "center"; className?: string }) {
   return (
     <M.Portal>
-      <M.Content align={align} sideOffset={4} className={cn("z-50 min-w-48 rounded-md border border-border bg-surface p-1 text-sm shadow-lg", className)}>
+      <M.Content align={align} sideOffset={4} className={cn("z-50 min-w-48 rounded-lg border border-glass-border glass-pop p-1 text-sm", className)}>
         {children}
       </M.Content>
     </M.Portal>

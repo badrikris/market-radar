@@ -382,7 +382,7 @@ function PeriodTable({ title, rows }: { title: string; rows: (Totals & { label: 
       {!rows.length ? <p className="text-sm text-muted">No runs in this period.</p> : (
         <div className="max-h-72 overflow-y-auto rounded-md border border-border">
           <table className="w-full text-sm">
-            <thead className="sticky top-0 bg-surface-2 text-left text-xs text-muted">
+            <thead className="sticky top-0 glass-bar text-left text-xs text-muted">
               <tr><th className="px-3 py-2 font-medium">Period</th><th className="px-3 py-2 text-right font-medium">Runs</th><th className="px-3 py-2 text-right font-medium">AI</th><th className="px-3 py-2 text-right font-medium">Search</th><th className="px-3 py-2 text-right font-medium">Total</th></tr>
             </thead>
             <tbody className="divide-y divide-border">

@@ -9,7 +9,7 @@ export function Tip({ label, children }: { label: string; children: React.ReactN
     <T.Root delayDuration={300}>
       <T.Trigger asChild>{children}</T.Trigger>
       <T.Portal>
-        <T.Content sideOffset={4} className="z-50 rounded bg-fg px-2 py-1 text-xs text-surface shadow">{label}</T.Content>
+        <T.Content sideOffset={4} className="z-50 rounded-md bg-fg/90 px-2 py-1 text-xs text-[var(--page)] shadow backdrop-blur">{label}</T.Content>
       </T.Portal>
     </T.Root>
   );
