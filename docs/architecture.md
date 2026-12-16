@@ -3,7 +3,7 @@
 Market Radar is one Next.js 15 application (App Router, TypeScript) with a Postgres database (pgvector). The same codebase runs the web server, the scheduler worker and the CLI scripts.
 
 ```
-src/app/            pages (/feed, /intelligence) and API routes (src/app/api/**/route.ts)
+src/app/            pages (/feed, /value-chain, ...) and API routes (src/app/api/**/route.ts)
 src/components/     UI: shell (header, drawers), ui primitives, feature components
 src/lib/db/         Db interface, node-postgres and PGlite adapters, migration runner
 src/lib/auth/       users, sessions, password hashing
@@ -17,6 +17,7 @@ src/lib/feed/       recommendation engine (recommend.ts) and all feed state acti
 src/lib/eval/       evaluation checks for stored outputs
 src/lib/security/   SSRF protection, untrusted-content handling
 src/lib/config/     settings schemas and defaults, taxonomy, seed data
+src/lib/value-chain/ STM value chain: curated segments, market sizes, sources, players (data.ts), seed, queries
 db/migrations/      SQL migrations, applied in name order
 scripts/            migrate, seed, worker, run-pipeline, create-user, evaluate
 ```
@@ -264,3 +265,16 @@ Because each tick re-claims the due slot, a failed slot is retried on the next t
 - **Full-text search.** Weighted `tsvector` (headline A, summary/organisation/source B, interpretation C), with embedding similarity when semantic embeddings are configured.
 - **Collection.** Conditional GET, per-host delay (`perHostDelayMs`, default 1 s), page cache for 3 days.
 - **Connections.** `DATABASE_POOL_MAX` per process. PGlite serialises transactions on its single connection.
+
+## STM value chain
+
+`/value-chain` shows an interactive block diagram (lenses: market size, TNQ position, priority, peer moves; hover preview; tabbed details panel) of the value chain (codes C0, U1-U4, D1-D5+) and adjacencies (L1-L3, R1-R5+) from the TNQ Adjacency Matrix.
+Tables (`db/migrations/0005_value_chain.sql`, `0005b_value_chain_v2.sql`): `value_chain_segments`, `market_size_estimates`, `market_size_sources`
+(every source row links to its estimate), `value_chain_players` and `value_chain_peer_moves`.
+
+- Curated data lives in `src/lib/value-chain/data.ts`. Each figure carries scope, year, method, confidence and at least one source with the quoted figure.
+  TNQ working estimates are labelled as such and have no public link. Segments with no credible figure say "Not sized" and what was checked.
+- `seedValueChain` runs from `db:seed` and on start-up. It applies only when `VALUE_CHAIN_DATA_VERSION` in data.ts is newer than the stored version (`value_chain_meta`), then updates or removes curated rows to match data.ts. Rows a person owns (`origin = 'person'`) or added without a `seed_key` are never touched. Bump the version whenever you change data.ts.
+- Each estimate has `geography` and `measure` (services market, end market, broader market, company revenue, imputed cost). Only services markets are bold on the map; adjacency end markets are shown grey with their qualifier.
+- Only estimates with `review_status = 'accepted'` are shown. Agent-proposed estimates (`origin = 'agent'`, `review_status = 'proposed'`) wait for a person.
+- `getValueChain(db)` in `src/lib/value-chain/queries.ts` returns segments with headline, other figures, sources, players and peer moves; URLs pass through `safeExternalHref`. `GET /api/value-chain` returns the same.

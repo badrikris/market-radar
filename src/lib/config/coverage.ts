@@ -1,4 +1,5 @@
 import type { Db } from "@/lib/db/types";
+import { seedValueChain } from "@/lib/value-chain/seed";
 import { getSetting, setSetting } from "@/lib/repo/settings";
 import { DEFAULT_SETTINGS } from "./defaults";
 import { RETIRED_ORGANISATIONS, RETIRED_SOURCE_URLS, seedDefaults } from "./seed";
@@ -98,6 +99,9 @@ export async function ensureDefaults(db: Db, log: (m: string) => void = console.
       await seedDefaults(db);
       log("[defaults] seeded default organisations, sources and watchlists");
     }
+    // Curated value chain data: loads or updates when data.ts carries a newer version.
+    const vc = await seedValueChain(db);
+    if (vc.applied) log(`[defaults] loaded STM value chain data v${vc.version} (segments, market sizes, sources, players)`);
     const r = await applyCoverageProfile(db);
     if (r.applied) {
       log(`[defaults] applied coverage profile v${r.version} (STM focus): paused ${r.changes.sourcesPaused} general-technology feeds, unwatched ${r.changes.organisationsUnwatched} organisations, updated ${r.changes.settingsUpdated.join(", ")}`);
