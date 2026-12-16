@@ -12,13 +12,13 @@ export const SheetClose = D.Close;
 export function SheetContent({ side = "right", className, children, title, description, wide }: { side?: "right" | "left" | "bottom"; className?: string; children: React.ReactNode; title: string; description?: string; wide?: boolean }) {
   return (
     <D.Portal>
-      <D.Overlay className="fixed inset-0 z-40 bg-black/30" />
+      <D.Overlay className="fixed inset-0 z-40 bg-slate-900/20 backdrop-blur-[2px] dark:bg-black/40" />
       <D.Content
         className={cn(
-          "fixed z-50 flex flex-col bg-surface shadow-xl outline-none",
-          side === "right" && cn("inset-y-0 right-0 w-full border-l border-border", wide ? "sm:max-w-3xl" : "sm:max-w-xl"),
-          side === "left" && "inset-y-0 left-0 w-full max-w-sm border-r border-border",
-          side === "bottom" && "inset-x-0 bottom-0 max-h-[85vh] rounded-t-xl border-t border-border",
+          "fixed z-50 flex flex-col glass-pop outline-none",
+          side === "right" && cn("inset-y-0 right-0 w-full border-l border-glass-border", wide ? "sm:max-w-3xl" : "sm:max-w-xl"),
+          side === "left" && "inset-y-0 left-0 w-full max-w-sm border-r border-glass-border",
+          side === "bottom" && "inset-x-0 bottom-0 max-h-[85vh] rounded-t-2xl border-t border-glass-border",
           className,
         )}
       >

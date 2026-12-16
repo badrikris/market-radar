@@ -199,7 +199,7 @@ export function ConfirmButton({ children, title, description, confirmLabel, onCo
 
 export function SaveBar({ dirty, saving, onSave, onReset, note }: { dirty: boolean; saving: boolean; onSave: () => void; onReset: () => void; note?: React.ReactNode }) {
   return (
-    <div className="sticky bottom-0 -mx-5 mt-6 flex items-center gap-2 border-t border-border bg-surface/95 px-5 py-3 backdrop-blur">
+    <div className="sticky bottom-0 -mx-5 mt-6 flex items-center gap-2 border-t border-border glass-bar px-5 py-3">
       <span className="text-xs text-muted">{note ?? (dirty ? "Unsaved changes" : "All changes saved")}</span>
       <div className="ml-auto flex gap-2">
         <Button variant="ghost" size="sm" onClick={onReset} disabled={!dirty || saving}>Discard</Button>

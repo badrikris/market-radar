@@ -286,7 +286,7 @@ export function SearchResults({ q, ...c }: Common & { q: string }) {
           <ul className="space-y-1.5 text-sm">
             {data.insights.map((i) => (
               <li key={i.id} className="flex flex-wrap items-baseline gap-2">
-                <Link href={`/intelligence?insight=${i.id}`} className="font-medium text-brand-700 hover:underline dark:text-brand">{i.title}</Link>
+                <span className="font-medium">{i.title}</span>
                 <span className="text-xs text-muted">Level {i.evidence_level} · {LEVELS[i.evidence_level] ?? ""}</span>
               </li>
             ))}

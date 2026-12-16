@@ -130,11 +130,24 @@ export async function createOrganisation(db: Db, o: z.output<typeof Organisation
 
 export async function updateOrganisation(db: Db, id: string, o: z.output<typeof OrganisationPatch>) {
   const map: Record<string, [string, unknown]> = {};
+  let aliases = o.aliases;
   if (o.name !== undefined) {
     map.name = ["name", o.name];
     map.slug = ["slug", slugify(o.name)];
+    // Keep the old name as an alias so signals stored under it still count for this organisation.
+    const prev = (await db.query<{ name: string; aliases: string[] }>("select name, aliases from organisations where id = $1", [id])).rows[0];
+    if (prev && prev.name !== o.name) {
+      const base = aliases ?? prev.aliases;
+      aliases = base.some((a) => a.toLowerCase() === prev.name.toLowerCase()) ? base : [...base, prev.name];
+      // Carry follows over to the new name.
+      await db.query(
+        `update user_interests ui set value = $2 where kind = 'organisation' and value = $1
+           and not exists (select 1 from user_interests x where x.user_id = ui.user_id and x.kind = 'organisation' and x.value = $2 and x.origin = ui.origin)`,
+        [prev.name, o.name],
+      );
+    }
   }
-  if (o.aliases !== undefined) map.aliases = ["aliases", o.aliases];
+  if (aliases !== undefined) map.aliases = ["aliases", aliases];
   if (o.orgType !== undefined) map.org_type = ["org_type", o.orgType];
   if (o.website !== undefined) map.website = ["website", o.website];
   if (o.logoUrl !== undefined) map.logo_url = ["logo_url", o.logoUrl];
@@ -276,7 +289,7 @@ export async function updateAdminSetting(db: Db, key: SettingKey, value: unknown
 export async function listRuns(db: Db, limit = 50) {
   return (await db.query(
     `select r.id, r.slot_key, r.kind, r.trigger, r.status, r.attempt, r.scheduled_for, r.started_at, r.finished_at, r.heartbeat_at,
-            r.lookback_from, r.lookback_to, r.stats, r.est_tokens, r.est_cost_usd, r.error, r.created_at,
+            r.lookback_from, r.lookback_to, r.pieces, r.stats, r.est_tokens, r.est_cost_usd, r.error, r.created_at,
             coalesce(nullif(u.name, ''), u.email) as triggered_by_name,
             (select count(*)::int from agent_errors e where e.run_id = r.id) as error_count
        from agent_runs r left join users u on u.id = r.triggered_by

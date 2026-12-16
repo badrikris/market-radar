@@ -5,7 +5,7 @@ import { nextSlot } from "@/lib/pipeline/scheduler";
 import { safeExternalHref } from "@/lib/security/url-safety";
 
 /**
- * Read model for the Market Intelligence page. Every query is bounded and uses indexed columns
+ * Read models for briefings, insights, themes and companies (the Market Intelligence page itself was removed). Every query is bounded and uses indexed columns
  * (briefings_date_idx, GIN on market_signals.organisations, primary keys). Results are plain JSON
  * (ISO strings, numbers) so they can be passed straight to client components.
  */
@@ -414,10 +414,16 @@ export async function getIntelligencePage(db: Db, userId: string, sel: BriefingS
 
 // ───────────────────────── Company intelligence ─────────────────────────
 
+/** When a signal was reported. Event dates can be in the future (an announced conference), so counts and order use this. */
+export const REPORTED_AT_SQL = "coalesce(publication_date, discovered_at)";
+
+/** Names a signal may store for an organisation: its name and its aliases (exact match, uses the GIN index). */
+export const orgNames = (o: { name: string; aliases?: string[] | null }) => [o.name, ...(o.aliases ?? [])];
+
 export interface CompanyIntel {
   organisation: { id: string; name: string; slug: string; org_type: string; website: string | null; logo_url: string | null; strategic_importance: number; notes: string | null; aliases: string[] };
   following: boolean;
-  timeline: (SignalRef & { factual_summary: string; overall_score: number })[];
+  timeline: (SignalRef & { factual_summary: string; overall_score: number; original_headline: string; ai_written: boolean })[];
   products: SignalRef[];
   financial: SignalRef[];
   partnerships: SignalRef[];
@@ -432,26 +438,27 @@ export async function getCompanyIntel(db: Db, userId: string, orgId: string): Pr
     [orgId],
   )).rows[0];
   if (!org) return null;
+  const names = orgNames(org);
   const timeline = plain((await db.query<CompanyIntel["timeline"][number]>(
-    `select ${SIGNAL_REF_SQL}, factual_summary, overall_score::float8 as overall_score
-       from market_signals where organisations @> array[$1]
-      order by coalesce(event_date, publication_date, discovered_at) desc limit 80`,
-    [org.name],
+    `select ${SIGNAL_REF_SQL}, factual_summary, overall_score::float8 as overall_score, original_headline, (interpretation_source = 'ai') as ai_written
+       from market_signals where organisations && $1::text[]
+      order by ${REPORTED_AT_SQL} desc limit 80`,
+    [names],
   )).rows).map(safeLinks);
   const pick = (cats: string[]) => timeline.filter((s) => cats.includes(s.category)).map(toRef);
   const following = (await db.query("select 1 from user_interests where user_id = $1 and kind = 'organisation' and value = $2 and origin = 'explicit'", [userId, org.name])).rows.length > 0;
   const themes = (await db.query<{ slug: string; name: string; n: number }>(
     `select th as slug, coalesce(t.name, th) as name, count(*)::int as n
        from market_signals s cross join lateral unnest(s.themes) th left join themes t on t.slug = th
-      where s.organisations @> array[$1] group by th, t.name order by n desc limit 6`,
-    [org.name],
+      where s.organisations && $1::text[] group by th, t.name order by n desc limit 6`,
+    [names],
   )).rows;
   const opportunities = (await db.query<CompanyIntel["opportunities"][number]>(
     `select distinct o.id, o.name, o.status, o.evidence_level, o.updated_at
        from opportunities o join opportunity_signals os on os.opportunity_id = o.id join market_signals s on s.id = os.signal_id
-      where s.organisations @> array[$1]
+      where s.organisations && $1::text[]
       order by o.updated_at desc limit 12`,
-    [org.name],
+    [names],
   )).rows.map(({ id, name, status, evidence_level }) => ({ id, name, status, evidence_level }));
   return {
     organisation: safeLinks(plain(org)),

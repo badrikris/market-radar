@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { Archive, ArrowRight, Bookmark, Building2, Clock, Cpu, Plus, Radio, Settings2, Sparkles, Tag, TrendingUp, Users, Zap } from "lucide-react";
+import { Archive, Bookmark, Building2, Clock, Cpu, Plus, Settings2, Sparkles, Tag, TrendingUp, Users, Zap } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/states";
 import { openDrawer } from "@/components/shell/header";
@@ -85,9 +85,6 @@ export function DiscoverySidebar({ data, onCatchUp, onFollow, onSearch }: {
     <aside aria-label="Discover" className="space-y-6 text-sm">
       <div className="space-y-2">
         <Button variant="outline" className="w-full" onClick={onCatchUp}><Zap /> Catch me up</Button>
-        <Link href="/intelligence" className="flex items-center justify-between rounded-md px-2 py-1.5 text-[13px] text-muted hover:bg-surface-2/60 hover:text-fg">
-          <span className="flex items-center gap-2"><Radio className="size-4" /> Market Intelligence</span><ArrowRight className="size-3.5" />
-        </Link>
       </div>
       {!data ? (
         <div className="space-y-3 px-2"><Skeleton className="h-3 w-28" /><Skeleton className="h-3 w-40" /><Skeleton className="h-3 w-32" /></div>
@@ -119,9 +116,9 @@ export function DiscoverySidebar({ data, onCatchUp, onFollow, onSearch }: {
               <ul className="space-y-0.5">
                 {data.companies.map((c) => (
                   <li key={c.name}>
-                    <button onClick={() => onSearch(c.name)} className="flex w-full items-center justify-between gap-2 rounded px-2 py-1 text-left text-[13px] text-fg/80 hover:bg-surface-2/60">
+                    <Link href={`/companies/find?name=${encodeURIComponent(c.name)}`} title={`Open the ${c.name} profile`} className="flex w-full items-center justify-between gap-2 rounded px-2 py-1 text-left text-[13px] text-fg/80 hover:bg-surface-2/60">
                       <span className="truncate">{c.name}</span><span className="text-xs tabular-nums text-muted">{c.count}</span>
-                    </button>
+                    </Link>
                   </li>
                 ))}
               </ul>

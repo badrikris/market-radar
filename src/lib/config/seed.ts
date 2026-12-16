@@ -1,4 +1,5 @@
 import type { Db } from "@/lib/db/types";
+import { seedValueChain } from "@/lib/value-chain/seed";
 
 type OrgSeed = [name: string, type: string, importance: number, aliases?: string[], website?: string];
 
@@ -11,7 +12,7 @@ export const ORGANISATIONS: OrgSeed[] = [
   ["Sage", "publisher", 4, ["SAGE Publishing", "Sage Publications"], "https://www.sagepub.com"],
   ["American Chemical Society", "society", 4, ["ACS Publications"], "https://www.acs.org"],
   ["Royal Society of Chemistry", "society", 4, ["RSC Publishing"], "https://www.rsc.org"],
-  ["Taylor & Francis", "publisher", 5, ["Taylor and Francis", "Informa", "Routledge", "F1000"], "https://taylorandfrancis.com"],
+  ["Taylor & Francis", "publisher", 5, ["Taylor and Francis", "Routledge", "F1000"], "https://taylorandfrancis.com"],
   ["Frontiers", "publisher", 4, ["Frontiers Media"], "https://www.frontiersin.org"],
   ["MDPI", "publisher", 4, [], "https://www.mdpi.com"],
   ["Emerald Publishing", "publisher", 3, ["Emerald Group"], "https://www.emeraldgrouppublishing.com"],
@@ -23,7 +24,7 @@ export const ORGANISATIONS: OrgSeed[] = [
   ["De Gruyter Brill", "publisher", 3, ["De Gruyter", "Brill"], "https://www.degruyterbrill.com"],
   ["PLOS", "publisher", 3, ["Public Library of Science"], "https://plos.org"],
   ["Cell Press", "publisher", 3, [], "https://www.cell.com"],
-  ["Clarivate", "infrastructure", 5, ["Web of Science", "ScholarOne", "ProQuest", "Journal Citation Reports"], "https://clarivate.com"],
+  ["Clarivate", "infrastructure", 5, ["Web of Science", "ProQuest", "Journal Citation Reports"], "https://clarivate.com"],
   ["Digital Science", "infrastructure", 4, ["Dimensions", "Altmetric", "Overleaf", "Figshare", "ReadCube"], "https://www.digital-science.com"],
   ["ResearchGate", "infrastructure", 3, [], "https://www.researchgate.net"],
   ["OpenAlex", "infrastructure", 3, ["OurResearch"], "https://openalex.org"],
@@ -34,12 +35,12 @@ export const ORGANISATIONS: OrgSeed[] = [
   ["Integra", "competitor", 4, ["Integra Software Services"], "https://www.integranxt.com"],
   ["Lumina Datamatics", "competitor", 3, [], "https://luminad.com"],
   ["MPS Limited", "competitor", 4, ["MPS Ltd"], "https://www.mpslimited.com"],
-  ["Newgen KnowledgeWorks", "competitor", 4, ["Newgen Software"], "https://www.newgenkw.com"],
+  ["Newgen KnowledgeWorks", "competitor", 4, [], "https://www.newgenkw.com"],
   ["KGL", "competitor", 3, ["Knowledgeworks Global"], "https://www.kwglobal.com"],
   ["Kriyadocs", "competitor", 3, ["Exeter Premedia"], "https://www.kriyadocs.com"],
   ["Cactus Communications", "competitor", 4, ["Editage", "Paperpal", "R Discovery"], "https://cactusglobal.com"],
   // Technology providers and platforms
-  ["Silverchair", "technology_provider", 4, [], "https://www.silverchair.com"],
+  ["Silverchair", "technology_provider", 4, ["ScholarOne"], "https://www.silverchair.com"],
   ["Typefi", "technology_provider", 3, [], "https://www.typefi.com"],
   ["Morressier", "technology_provider", 3, [], "https://www.morressier.com"],
   ["Copyright Clearance Center", "infrastructure", 3, ["CCC"], "https://www.copyright.com"],
@@ -162,4 +163,5 @@ export async function seedDefaults(db: Db) {
   }
   for (const k of DEFAULT_KEYWORDS) await db.query("insert into watchlists(kind, value) values ('keyword', $1) on conflict do nothing", [k]);
   for (const t of DEFAULT_TECHNOLOGIES) await db.query("insert into watchlists(kind, value) values ('technology', $1) on conflict do nothing", [t]);
+  await seedValueChain(db);
 }

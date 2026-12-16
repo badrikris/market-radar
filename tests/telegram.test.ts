@@ -105,7 +105,7 @@ describe("highlight selection and formatting", () => {
     expect(msg).toContain("<b>1. A &lt;script&gt; &amp; &quot;B&quot;</b>");
     expect(msg).toContain("<i>Why it matters: </i>x &lt; y");
     expect(msg).toContain('<a href="https://news.example.org/a?x=1&amp;y=2">S&amp;P</a>');
-    expect(msg).toContain('<a href="https://radar.example.com/intelligence">Open the full briefing</a>');
+    expect(msg).toContain('<a href="https://radar.example.com/feed">Open Market Radar</a>');
     expect(msg).not.toContain("<script>");
   });
 
