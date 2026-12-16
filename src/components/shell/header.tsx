@@ -72,6 +72,7 @@ export function Header({ user, initialStatus }: { user: HeaderUser; initialStatu
   const nav = [
     { href: "/intelligence", label: "Market Intelligence" },
     { href: "/feed", label: "Market Feed", count: status.unread },
+    { href: "/companies", label: "Companies" },
     { href: "/value-chain", label: "Value Chain" },
     { href: "/resources", label: "Resources" },
   ];

@@ -119,9 +119,9 @@ export function DiscoverySidebar({ data, onCatchUp, onFollow, onSearch }: {
               <ul className="space-y-0.5">
                 {data.companies.map((c) => (
                   <li key={c.name}>
-                    <button onClick={() => onSearch(c.name)} className="flex w-full items-center justify-between gap-2 rounded px-2 py-1 text-left text-[13px] text-fg/80 hover:bg-surface-2/60">
+                    <Link href={`/companies/find?name=${encodeURIComponent(c.name)}`} title={`Open the ${c.name} profile`} className="flex w-full items-center justify-between gap-2 rounded px-2 py-1 text-left text-[13px] text-fg/80 hover:bg-surface-2/60">
                       <span className="truncate">{c.name}</span><span className="text-xs tabular-nums text-muted">{c.count}</span>
-                    </button>
+                    </Link>
                   </li>
                 ))}
               </ul>
